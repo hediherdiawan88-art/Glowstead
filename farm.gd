@@ -25,6 +25,17 @@ var animator: AnimationPlayer
 var pathfinder = AStarGrid2D.new()
 var waypoints: Array[Vector2i] = []
 var camera: Camera3D
+const MIN_ZOOM = 1.0
+const MAX_ZOOM = 4.5
+var zoom_factor = 1.0
+var base_camera_size = 22.7
+var camera_origin = Vector3(16,23,22)
+var camera_focus = Vector3(0,0,-0.6)
+var zoom_label: Label
+var touch_points: Dictionary = {}
+var touch_starts: Dictionary = {}
+var touch_pinched = false
+var pinch_distance = 0.0
 var sun: DirectionalLight3D
 var moon: DirectionalLight3D
 var env: Environment
@@ -125,7 +136,36 @@ func light(parent: Node3D, pos: Vector3, color: Color, power: float, radius: flo
 
 func update_camera():
 	if not is_instance_valid(camera): return
-	camera.size = 22.7 if get_viewport().get_visible_rect().size.aspect() >= 1.5 else 30.0
+	base_camera_size = 22.7 if get_viewport().get_visible_rect().size.aspect() >= 1.5 else 30.0
+	camera.size = base_camera_size / zoom_factor
+
+func set_zoom(value: float):
+	zoom_factor = clampf(value, MIN_ZOOM, MAX_ZOOM)
+	if is_instance_valid(zoom_label):
+		zoom_label.text = "%.1fx" % zoom_factor
+
+func update_zoom_camera(delta: float):
+	if not is_instance_valid(camera) or not is_instance_valid(player): return
+	var blend = 1.0 - exp(-delta * 8.0)
+	camera.size = lerpf(camera.size, base_camera_size / zoom_factor, blend)
+	var follow = smoothstep(1.0, 2.4, zoom_factor)
+	var desired_focus = Vector3(0,0,-0.6).lerp(player.position + Vector3(0,0.8,0), follow)
+	camera_focus = camera_focus.lerp(desired_focus, blend)
+	camera.position = camera_origin + camera_focus - Vector3(0,0,-0.6)
+	camera.look_at(camera_focus)
+
+func clear_touch(index: int):
+	touch_points.erase(index)
+	touch_starts.erase(index)
+	if touch_points.is_empty():
+		touch_pinched = false
+		pinch_distance = 0.0
+
+func _input(event):
+	# Release over a HUD control may be consumed; clean up after normal input dispatch.
+	if event is InputEventScreenTouch and not event.pressed:
+		clear_touch.call_deferred(event.index)
+
 
 func make_world():
 	var world=WorldEnvironment.new()
@@ -346,6 +386,36 @@ func make_ui():
 	button(right,"PENGATURAN",show_settings)
 	button(right,"TOKO & UPGRADE",show_shop)
 	button(right,"JUAL PANEN",sell_all)
+	var zoom_bar = HBoxContainer.new()
+	zoom_bar.add_theme_constant_override("separation", 6)
+	right.add_child(zoom_bar)
+	var minus = Button.new()
+	minus.text = "−"
+	minus.tooltip_text = "Zoom out"
+	minus.custom_minimum_size = Vector2(52,48)
+	minus.add_theme_stylebox_override("normal",style(Color("#315e5b")))
+	minus.pressed.connect(func(): set_zoom(zoom_factor / 1.3))
+	zoom_bar.add_child(minus)
+	var reset = Button.new()
+	reset.tooltip_text = "Reset zoom"
+	reset.custom_minimum_size = Vector2(70,48)
+	reset.add_theme_stylebox_override("normal",style(Color("#315e5b")))
+	reset.pressed.connect(func(): set_zoom(1.0))
+	zoom_bar.add_child(reset)
+	zoom_label = Label.new()
+	zoom_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	zoom_label.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	zoom_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	zoom_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	reset.add_child(zoom_label)
+	set_zoom(zoom_factor)
+	var plus = Button.new()
+	plus.text = "+"
+	plus.tooltip_text = "Zoom in"
+	plus.custom_minimum_size = Vector2(52,48)
+	plus.add_theme_stylebox_override("normal",style(Color("#315e5b")))
+	plus.pressed.connect(func(): set_zoom(zoom_factor * 1.3))
+	zoom_bar.add_child(plus)
 	var footer=PanelContainer.new()
 	footer.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
 	footer.offset_left=20
@@ -433,7 +503,7 @@ func show_settings():
 	button(menu,"Intensitas glow: %.1f"%bloom_intensity,func(): bloom_intensity=1.0 if bloom_intensity>=2.5 else bloom_intensity+.5; update_quality(); show_settings())
 	button(menu,"Musik: "+("ON" if music_on else "OFF"),toggle_music)
 	button(menu,"Efek suara: "+("ON" if sfx_on else "OFF"),func(): sfx_on=not sfx_on; show_settings())
-	button(menu,"Versi 1.0.0",tap_version)
+	button(menu,"Versi 1.1.0",tap_version)
 	if unlocked:
 		button(menu,"AI Autopilot: "+("ON" if ai else "OFF"),func(): ai=not ai; show_settings())
 		button(menu,"Strategi AI: "+["Seimbang","Profit","Panen","Guardian","Progress"][ai_mode],func(): ai_mode=(ai_mode+1)%5; show_settings())
@@ -533,10 +603,37 @@ func update_hud():
 
 func _unhandled_input(event):
 	if pause_game:return
-	var pos: Vector2
-	if event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT:pos=event.position
-	elif event is InputEventScreenTouch and event.pressed:pos=event.position
-	else:return
+	if event is InputEventScreenTouch:
+		if event.pressed:
+			touch_points[event.index] = event.position
+			touch_starts[event.index] = event.position
+			if touch_points.size() >= 2:
+				touch_pinched = true
+				var keys = touch_points.keys()
+				pinch_distance = touch_points[keys[0]].distance_to(touch_points[keys[1]])
+		else:
+			if touch_points.has(event.index) and not touch_pinched and event.position.distance_to(touch_starts[event.index]) < 20.0:
+				world_tap(event.position)
+			clear_touch(event.index)
+		get_viewport().set_input_as_handled()
+		return
+	if event is InputEventScreenDrag and touch_points.has(event.index):
+		touch_points[event.index] = event.position
+		if touch_points.size() >= 2:
+			var keys = touch_points.keys()
+			var distance: float = touch_points[keys[0]].distance_to(touch_points[keys[1]])
+			if pinch_distance > 5.0: set_zoom(zoom_factor * distance / pinch_distance)
+			pinch_distance = distance
+			touch_pinched = true
+		get_viewport().set_input_as_handled()
+		return
+	if event is InputEventMouseButton and event.pressed and event.device != InputEvent.DEVICE_ID_EMULATION:
+		if event.button_index == MOUSE_BUTTON_WHEEL_UP: set_zoom(zoom_factor * 1.15)
+		elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN: set_zoom(zoom_factor / 1.15)
+		elif event.button_index == MOUSE_BUTTON_LEFT: world_tap(event.position)
+		get_viewport().set_input_as_handled()
+
+func world_tap(pos: Vector2):
 	var from=camera.project_ray_origin(pos)
 	var direction=camera.project_ray_normal(pos)
 	if abs(direction.y)<.001:return
@@ -638,6 +735,7 @@ func ai_decide():
 	elif enemies.size()>0:order("enemy",0,enemies[0].node.position)
 
 func _process(delta):
+	update_zoom_camera(delta)
 	if pause_game:return
 	clock+=delta
 	var daylight=(sin(clock*.035-0.9)+1.0)*.5
@@ -694,7 +792,7 @@ func save_game():
 	var a=[]
 	for p in plots:a.append([p.seed,p.age,p.water])
 	var f=FileAccess.open(storage,FileAccess.WRITE)
-	if f:f.store_string(JSON.stringify({"coins":coins,"level":level,"xp":xp,"harvests":harvests,"tool":tool_grade,"barn":barn,"land":land,"inventory":inventory,"quality":quality,"ai":ai,"unlocked":unlocked,"mode":ai_mode,"bloom":bloom_on,"intensity":bloom_intensity,"music":music_on,"sfx":sfx_on,"auto_sell":auto_sell,"plots":a}))
+	if f:f.store_string(JSON.stringify({"coins":coins,"level":level,"xp":xp,"harvests":harvests,"tool":tool_grade,"barn":barn,"land":land,"inventory":inventory,"quality":quality,"ai":ai,"unlocked":unlocked,"mode":ai_mode,"bloom":bloom_on,"intensity":bloom_intensity,"music":music_on,"sfx":sfx_on,"auto_sell":auto_sell,"zoom":zoom_factor,"plots":a}))
 
 var saved_plots: Array=[]
 func load_game():
@@ -706,6 +804,7 @@ func load_game():
 	tool_grade=int(d.get("tool",1));barn=int(d.get("barn",1));land=int(d.get("land",1))
 	inventory=d.get("inventory",[0,0,0,0,0]);quality=int(d.get("quality",2));ai=d.get("ai",false);unlocked=d.get("unlocked",false);ai_mode=int(d.get("mode",0))
 	bloom_on=d.get("bloom",true);bloom_intensity=float(d.get("intensity",1.5));music_on=d.get("music",true);sfx_on=d.get("sfx",true);auto_sell=d.get("auto_sell",false)
+	zoom_factor=clampf(float(d.get("zoom",1.0)), MIN_ZOOM, MAX_ZOOM)
 	saved_plots=d.get("plots",[])
 
 func load_plots():

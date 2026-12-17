@@ -40,7 +40,36 @@ func run():
 	scene.xp=scene.goal()
 	scene.award(1)
 	assert(scene.level==101)
-	print("PASS: farming, sales, upgrade, hidden AI, Ultra, endless level")
+	scene.moving=false
+	var t1=InputEventScreenTouch.new()
+	t1.index=0
+	t1.position=Vector2(400,300)
+	t1.pressed=true
+	scene._unhandled_input(t1)
+	var t2=InputEventScreenTouch.new()
+	t2.index=1
+	t2.position=Vector2(500,300)
+	t2.pressed=true
+	scene._unhandled_input(t2)
+	var drag=InputEventScreenDrag.new()
+	drag.index=1
+	drag.position=Vector2(600,300)
+	scene._unhandled_input(drag)
+	assert(scene.zoom_factor>=1.9)
+	t2.pressed=false
+	scene._unhandled_input(t2)
+	t1.pressed=false
+	scene._unhandled_input(t1)
+	assert(not scene.moving)
+	scene.set_zoom(9.0)
+	assert(scene.zoom_factor==4.5)
+	scene.update_zoom_camera(1.0)
+	assert(scene.camera.size<scene.base_camera_size/4.0)
+	scene.set_zoom(0.1)
+	assert(scene.zoom_factor==1.0)
+	scene.update_zoom_camera(1.0)
+	assert(abs(scene.camera.size-scene.base_camera_size)<0.1)
+	print("PASS: zoom, farming, sales, upgrade, hidden AI, Ultra, endless level")
 	scene.queue_free()
 	await process_frame
 	quit()

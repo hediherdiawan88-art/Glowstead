@@ -23,6 +23,10 @@ jobs:
           unzip -q "$RUNNER_TEMP/pt.zip" -d "$SDK"
           curl -fL --retry 3 https://dl.google.com/android/repository/platform-36_r02.zip -o "$RUNNER_TEMP/platform.zip"
           unzip -q "$RUNNER_TEMP/platform.zip" -d "$SDK/platforms"
+          mkdir -p "$SDK/cmdline-tools"
+          curl -fL --retry 3 https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip -o "$RUNNER_TEMP/cmdline.zip"
+          unzip -q "$RUNNER_TEMP/cmdline.zip" -d "$SDK/cmdline-tools"
+          mv "$SDK/cmdline-tools/cmdline-tools" "$SDK/cmdline-tools/latest"
           echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
           echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
       - name: Get Godot and export template
@@ -45,9 +49,9 @@ jobs:
           python3 get_assets.py
           godot --headless --editor --import --path .
           godot --headless --path . --script tests/smoke.gd
-          godot --headless --path . --export-debug Android "$RUNNER_TEMP/Glowstead-Chibi.apk"
-          test -s "$RUNNER_TEMP/Glowstead-Chibi.apk"
+          godot --headless --path . --export-debug Android "$RUNNER_TEMP/Glowstead-Chibi-Zoom.apk"
+          test -s "$RUNNER_TEMP/Glowstead-Chibi-Zoom.apk"
       - uses: actions/upload-artifact@v4
         with:
-          name: Glowstead-Chibi
-          path: ${{ runner.temp }}/Glowstead-Chibi.apk
+          name: Glowstead-Chibi-Zoom
+          path: ${{ runner.temp }}/Glowstead-Chibi-Zoom.apk
