@@ -49,9 +49,9 @@ jobs:
           python3 get_assets.py
           godot --headless --editor --import --path .
           godot --headless --path . --script tests/smoke.gd
-          godot --headless --path . --export-debug Android "$RUNNER_TEMP/Glowstead-Chibi-Zoom.apk"
-          test -s "$RUNNER_TEMP/Glowstead-Chibi-Zoom.apk"
+          godot --headless --path . --export-debug Android "$RUNNER_TEMP/Glowstead-Living-Farm.apk"
+          test -s "$RUNNER_TEMP/Glowstead-Living-Farm.apk"
       - uses: actions/upload-artifact@v4
         with:
-          name: Glowstead-Chibi-Zoom
-          path: ${{ runner.temp }}/Glowstead-Chibi-Zoom.apk
+          name: Glowstead-Living-Farm
+          path: ${{ runner.temp }}/Glowstead-Living-Farm.apk

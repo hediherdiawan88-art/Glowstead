@@ -4,3 +4,7 @@
 assets/player.glb
 assets/music.wav
 assets/chime.wav
+
+assets/attack.wav
+assets/defeat.wav
+assets/loot.wav

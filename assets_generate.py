@@ -14,3 +14,9 @@ def tone(t):
 write('music.wav',len(notes)*.48,tone)
 write('chime.wav',.45,lambda t:.32*min(1,t/.01)*math.exp(-t*12)*(math.sin(2*math.pi*784*t)+.5*math.sin(2*math.pi*1176*t)))
 # Set loop flag on music import after Godot first import using editor import configuration.
+# Original action sound effects, synthesized deterministically.
+import random
+random.seed(71)
+write('attack.wav',.24,lambda t: .44*math.exp(-t*16)*(math.sin(2*math.pi*(650*t-900*t*t))*.55+(random.random()*2-1)*.45))
+write('defeat.wav',.45,lambda t: .35*math.exp(-t*7)*(math.sin(2*math.pi*(210*t-110*t*t))+.22*math.sin(2*math.pi*570*t)))
+write('loot.wav',.75,lambda t: .20*math.exp(-(t%0.12)*12)*math.sin(2*math.pi*[523,659,784,1047,1319,1568][min(5,int(t/.12))]*t)*math.exp(-t*1.8))

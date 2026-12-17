@@ -4,7 +4,7 @@ Original playable Android/desktop farming game with an isometric 3D world, chibi
 ## Play
 Tap a plot to plant, tap again to water, then harvest when ripe. Sell stock, unlock seeds by gaining levels, upgrade tools, storage and land. Tap a monster to attack. Rest to recover energy. The level system continues past level 100; the ten themed region names and enemy/XP difficulty scale with progress. This first version uses a shared world layout, not 100 hand-built maps.
 
-Secret menu: Settings → tap Version 1.1.0 seven times → AI Autopilot. Choose strategy. The AI scores available jobs, handles watering, harvest, sales, resting, and upgrades.
+Secret menu: Settings → tap Version 1.2.0 seven times → AI Autopilot. Choose strategy. The AI scores available jobs, handles watering, harvest, sales, resting, and upgrades.
 
 ## Build
 Godot 4.8 stable. Run `python3 get_assets.py` first to fetch the CC0 player GLB and generate original audio. Then import project, run main scene or export Android debug preset (Android SDK and debug keystore required).
@@ -16,3 +16,13 @@ World geometry, gameplay, and procedural soundtrack/chime: created for Glowstead
 
 ## Zoom update (v1.1.0)
 Pinch two fingers apart/together, use + or −, or scroll the mouse wheel. Tap the zoom multiplier to reset to 1×. The camera follows the player smoothly at closer zoom. Zoom preference autosaves. This debug build has a distinct Android package ID so it can be installed beside v1.0 without deleting its save data.
+
+## Living Farm (v1.2.0)
+- Drag: KAMERA pans the view; Drag: GERAK moves the player. Pinch and zoom buttons remain. IKUTI CHIBI recenters; double-tap the character to follow.
+- Tap a monster to approach and attack repeatedly. Seven monster types, randomized enemy strength and movement, elite/boss, health bar, critical damage, slash particles, attack/death sounds and randomized loot.
+- Random crates with five rarities, coins, crystals, fertilizer and chances to hatch the Mini Dragon. Max six crates at once.
+- Five roaming farm animals with care rewards. Dragon follows the player and helps attack. Tap water to fish.
+- Activities: skill upgrades, fertilizer crafting, dragon egg and decorative lanterns. Random merchant, invasions, rainfall/automatic watering and meteor crate events.
+- Photo mode, animated ripples, crop wind, rain, lightning, and up to one hour of offline crop growth. AI handles loot, health, animal care and skills.
+- This APK uses the same Android package and private local debug signing key as the playable v1.1 Zoom build, so the local build can update v1.1 without uninstalling. CI uses an independent debug key.
+- Models for animals, monsters and crates are original procedural low-poly 3D geometry; the chibi player remains KayKit CC0.

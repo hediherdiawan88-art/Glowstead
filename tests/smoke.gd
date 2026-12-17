@@ -69,7 +69,39 @@ func run():
 	assert(scene.zoom_factor==1.0)
 	scene.update_zoom_camera(1.0)
 	assert(abs(scene.camera.size-scene.base_camera_size)<0.1)
-	print("PASS: zoom, farming, sales, upgrade, hidden AI, Ultra, endless level")
+	scene.pan_camera(Vector2(400,300),Vector2(500,340))
+	assert(scene.camera_free)
+	assert(scene.free_focus.distance_to(scene.camera_focus)>.1)
+	scene.follow_player()
+	assert(not scene.camera_free)
+	scene.level=1
+	scene.spawn_enemy(4)
+	assert(scene.enemies.size()==1)
+	var enemy=scene.enemies[0]
+	assert(enemy.hp>0 and enemy.bar.text.length()>0)
+	scene.tool_grade=4
+	scene.attack_cooldown=0
+	var old_kills=scene.kills
+	while scene.enemies.size()>0: scene.strike(0)
+	assert(scene.kills==old_kills+1)
+	scene.spawn_crate(Vector3(1,0,2),4)
+	var gold=scene.coins
+	scene.open_crate(scene.crates.size()-1)
+	assert(scene.coins>gold and scene.dragon_owned and is_instance_valid(scene.dragon))
+	assert(scene.animals.size()==5)
+	scene.animals[0].ready=12
+	var products=scene.farm_products
+	scene.care_animal(0)
+	assert(scene.farm_products==products+1)
+	scene.rain_time=10
+	scene._process(.1)
+	assert(scene.rain_drops[0].visible)
+	assert(scene.attack_sound.stream!=null and scene.death_sound.stream!=null)
+	scene.toggle_photo()
+	assert(not scene.hud_root.visible)
+	scene.toggle_photo()
+	assert(scene.hud_root.visible)
+	print("PASS: drag, zoom, combat damage/death, health, loot, dragon, animals, rain, audio, photo, farming, upgrades, AI, endless levels")
 	scene.queue_free()
 	await process_frame
 	quit()
