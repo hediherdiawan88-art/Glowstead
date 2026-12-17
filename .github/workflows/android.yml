@@ -14,8 +14,17 @@ jobs:
           java-version: '21'
       - name: Install Android tools
         run: |
-          yes | sdkmanager --licenses > /dev/null || true
-          sdkmanager 'platform-tools' 'platforms;android-36' 'build-tools;36.1.0'
+          SDK="$RUNNER_TEMP/android-sdk"
+          mkdir -p "$SDK/build-tools" "$SDK/platforms" "$RUNNER_TEMP/bt"
+          curl -fL --retry 3 https://dl.google.com/android/repository/build-tools_r36.1_linux.zip -o "$RUNNER_TEMP/bt.zip"
+          unzip -q "$RUNNER_TEMP/bt.zip" -d "$RUNNER_TEMP/bt"
+          mv "$RUNNER_TEMP"/bt/* "$SDK/build-tools/36.1.0"
+          curl -fL --retry 3 https://dl.google.com/android/repository/platform-tools-latest-linux.zip -o "$RUNNER_TEMP/pt.zip"
+          unzip -q "$RUNNER_TEMP/pt.zip" -d "$SDK"
+          curl -fL --retry 3 https://dl.google.com/android/repository/platform-36_r02.zip -o "$RUNNER_TEMP/platform.zip"
+          unzip -q "$RUNNER_TEMP/platform.zip" -d "$SDK/platforms"
+          echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
       - name: Get Godot and export template
         run: |
           curl -fL --retry 3 -o godot.zip https://github.com/godotengine/godot-builds/releases/download/4.8-stable/Godot_v4.8-stable_linux.x86_64.zip
@@ -35,6 +44,7 @@ jobs:
         run: |
           python3 get_assets.py
           godot --headless --editor --import --path .
+          godot --headless --path . --script tests/smoke.gd
           godot --headless --path . --export-debug Android "$RUNNER_TEMP/Glowstead-Chibi.apk"
           test -s "$RUNNER_TEMP/Glowstead-Chibi.apk"
       - uses: actions/upload-artifact@v4
