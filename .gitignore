@@ -1,0 +1,6 @@
+.godot/
+*.apk
+*.keystore
+assets/player.glb
+assets/music.wav
+assets/chime.wav
