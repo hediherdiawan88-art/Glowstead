@@ -52,6 +52,20 @@ var river_material: ShaderMaterial
 var portal: Node3D
 var world_time=0.0
 var ai_departed=false
+var combat_panel: PanelContainer
+var combat_status: Label
+var spawn_timer: float=0.0
+var next_enemy_id: int=100
+var wave: int=1
+var expedition_kills: int=0
+var dodge_timer: float=0.0
+var invincible: float=0.0
+var burst_timer: float=0.0
+var heal_timer: float=0.0
+var hit_lock: float=0.0
+var fight_rng=RandomNumberGenerator.new()
+const ENEMY_NAMES=["Rage Rooster","Demon Goat","Crimson Boar","Thunder Wolf","Stone Colossus","Inferno Slime","Venom Spider","Rogue Bee","Frost Wraith","Void Hornet","Dire Ram","Ember Drake"]
+
 
 func setup(game,old:Dictionary):
 	g=game
@@ -68,7 +82,7 @@ func setup(game,old:Dictionary):
 	total_trips=int(old.get("trips",0))
 	mount=clampi(int(old.get("mount",-1)),-1,2)
 	side=VBoxContainer.new()
-	side.position=Vector2(1062,16)
+	side.position=Vector2(1062,59)
 	side.custom_minimum_size=Vector2(198,0)
 	g.hud_root.add_child(side)
 	g.button(side,"PETA DUNIA",show_map)
@@ -97,6 +111,19 @@ func setup(game,old:Dictionary):
 	mini_label.add_theme_font_size_override("font_size",13)
 	v.add_child(mini_label)
 	bottom.hide()
+	combat_panel=PanelContainer.new()
+	combat_panel.position=Vector2(20,620)
+	combat_panel.custom_minimum_size=Vector2(770,70)
+	combat_panel.add_theme_stylebox_override("panel",g.style(Color("#172b3bec")))
+	g.hud_root.add_child(combat_panel)
+	var row=HBoxContainer.new();combat_panel.add_child(row)
+	combat_status=Label.new();combat_status.custom_minimum_size=Vector2(180,0);row.add_child(combat_status)
+	g.button(row,"⚔ SERANG",attack_nearest)
+	g.button(row,"✦ LEDAKAN",power_burst)
+	g.button(row,"➜ HINDAR",dodge)
+	g.button(row,"♥ PULIH",heal)
+	combat_panel.hide()
+	fight_rng.randomize()
 
 func data()->Dictionary:
 	return {"discovered":discovered,"seeds":seeds,"supplies":supplies,"mounts":mounts,"mount":mount,"seen":seen,"taken":taken,"boss_done":boss_done,"trips":total_trips}
@@ -136,6 +163,8 @@ func travel(i:int):
 		side.show();bottom.show()
 		g.end_build()
 	region=i
+	spawn_timer=4.0;next_enemy_id=100;wave=1;expedition_kills=0
+	dodge_timer=0;burst_timer=0;heal_timer=0;invincible=0;hit_lock=0
 	if not discovered.has(i):discovered.append(i)
 	total_trips+=1
 	root=Node3D.new();g.add_child(root)
@@ -152,12 +181,13 @@ func travel(i:int):
 	g.moving=false;g.action="";g.target=-1;g.waypoints.clear();path.clear()
 	task="";index=-1;adventure_timer=0
 	g.camera_free=false;camera_angle=0.0
-	g.set_zoom(1.85)
+	g.set_zoom(1.65)
 	g.camera_focus=g.player.position+Vector3(0,.8,0)
 	g.play_anim("Idle")
 	refresh_mount()
 	update_map()
-	g.say(REGION_NAMES[i]+" • "+REGION_DESC[i])
+	g.apply_hud_folds()
+	g.say(REGION_NAMES[i]+" • Tap monster atau tekan SERANG!")
 	g.save_game()
 
 func clear_region():
@@ -185,6 +215,7 @@ func go_home():
 	g.camera_free=old_free;g.free_focus=old_focus
 	g.set_zoom(old_zoom)
 	g.farm_right.show();g.farm_footer.show();side.hide();bottom.hide()
+	g.apply_hud_folds()
 	g.play_anim("Idle")
 	home_cooldown=0
 	home_particle_clock=g.clock
@@ -373,11 +404,11 @@ func build_scenery():
 	g.tube(campsite,Vector3(0,.55,0),0,.30,1.0,Color("#ffbe68"),2.2)
 	g.light(campsite,Vector3(0,.7,0),Color("#ffc36f"),2.0,5.5)
 	g.make_label(campsite,"KEMAH",Vector3(0,1.75,0),Color("#ffdca7"),28)
-	for j in range(5):
+	for j in range(10 if g.quality>=2 else 7):
 		var c=safe_cell(region_random.randf_range(-25,26),region_random.randf_range(-25,18))
 		spawn_creature(j,ground(c.x,c.y),false)
 	var boss_key=str(region)+":"+str(g.village_day)
-	if not boss_done.has(boss_key):spawn_creature(5,ground(23,-19),true)
+	if not boss_done.has(boss_key):spawn_creature(90,ground(23,-19),true)
 
 func make_tree(pos:Vector3,s:float):
 	if region in [0,3] and g.nature(root,"Tree_Fruit" if region_random.randf()<.24 else "Tree",pos,.47*s,region_random.randf()*TAU,REGION_COLORS[region].lightened(.18)):
@@ -432,24 +463,180 @@ func spawn_resource(id:int,typ:int,p:Vector3):
 	g.make_label(n,RESOURCE_NAMES[typ]+(" "+str(id-39) if id>=40 else ""),Vector3(0,1.8,0),Color("#fff4cf"),25)
 	resources.append({"id":id,"type":typ,"node":n})
 
-func spawn_creature(id:int,pos:Vector3,boss:bool):
+func spawn_creature(id:int,pos:Vector3,boss:bool,forced:int=-1):
 	var n=Node3D.new();root.add_child(n);n.position=pos
 	var body=Node3D.new();n.add_child(body)
-	var c=ACCENT[region].darkened(.12)
-	var scale1=1.75 if boss else .95
-	g.ball(body,Vector3(0,.48,0),Vector3(1.00,.90,.95),c,.28)
-	for x in [-.27,.27]:
-		g.ball(body,Vector3(x,.27,.34),Vector3(.35,.31,.40),c.darkened(.20))
-		g.tube(body,Vector3(x,.98,0),0,.15,.4,c.lightened(.12),.7)
-		g.ball(body,Vector3(x*.66,.58,.44),Vector3(.13,.17,.11),Color("#ffe7b3"),1.3)
-	if boss:
-		for a in range(5):g.tube(body,Vector3(cos(a*TAU/5)*.44,1.2,sin(a*TAU/5)*.44),0,.20,.7,c,1.7)
-	body.scale=Vector3.ONE*scale1
-	var h=60+region*35+mini(g.level,100)*2
-	if boss:h*=3
-	g.make_label(n,("GUARDIAN " if boss else "")+["Forest Sprite","Crystal Imp","Frost Wisp","Lagoon Slime","Rune Golem","Astral Spirit"][region],Vector3(0,1.8*scale1,0),Color("#ffdda6"),29)
-	var bar=g.make_label(n,"HP %d/%d"%[h,h],Vector3(0,1.5*scale1,0),Color("#8effae"),26)
-	creatures.append({"id":id,"node":n,"model":body,"hp":h,"max":h,"boss":boss,"bar":bar,"hit":0.0,"home":pos})
+	var kind:int=clampi(forced,0,11) if forced>=0 else fight_rng.randi_range(0,11)
+	var elite:bool=not boss and fight_rng.randf()<.22
+	var c:Color=ACCENT[region].darkened(.36).lerp(Color("#833e55"),.25)
+	var size:float=4.8 if boss else (3.8 if elite else fight_rng.randf_range(2.5,3.15))
+	var eye=Color("#ff233b")
+	if kind==0:
+		# Original gigantic rooster, with sweeping wings and scarlet comb.
+		g.ball(body,Vector3(0,.47,-.1),Vector3(.88,.85,1.12),Color("#e5c8a1"))
+		g.ball(body,Vector3(0,.89,.36),Vector3(.50,.54,.58),Color("#fff0cd"))
+		g.tube(body,Vector3(0,1.24,.31),0,.19,.37,eye,2)
+		g.ball(body,Vector3(0,.87,.69),Vector3(.32,.18,.25),Color("#ffb43b"))
+		for x in [-1,1]:
+			var wing=g.ball(body,Vector3(x*.46,.55,-.11),Vector3(.24,.45,.86),c)
+			wing.rotation.z=x*.55
+			g.tube(body,Vector3(x*.23,.16,0),.065,.095,.32,Color("#ce8c43"))
+			g.ball(body,Vector3(x*.16,.96,.61),Vector3(.12,.15,.08),eye,4.5)
+		for j in range(4):
+			var tail=g.ball(body,Vector3((j-1.5)*.15,.84,-.66),Vector3(.25,.94,.36),c,0.5)
+			tail.rotation.x=-.65
+	elif kind in [1,2,3,10,11]:
+		g.ball(body,Vector3(0,.53,-.1),Vector3(1.0,.9,1.50),c)
+		g.ball(body,Vector3(0,.92,.54),Vector3(.8,.70,.74),c.lightened(.18))
+		g.ball(body,Vector3(0,.79,.92),Vector3(.58,.32,.40),c.darkened(.22))
+		for x in [-1,1]:
+			for z in [-.5,.4]:
+				g.tube(body,Vector3(x*.34,.22,z),.12,.17,.44,c.darkened(.22))
+			var horn=g.tube(body,Vector3(x*.34,1.36,.51),0,.19,.72,Color("#e2c5ad"),.25)
+			horn.rotation.z=x*-.55
+			g.ball(body,Vector3(x*.26,.98,.87),Vector3(.15,.18,.09),eye,5.0)
+			if kind==11:
+				var wing=g.ball(body,Vector3(x*.7,.95,-.25),Vector3(1.05,.12,.65),Color("#ee774c"),.5)
+				wing.rotation.z=x*.25
+		if kind==2:
+			for x in [-.31,.31]:g.tube(body,Vector3(x,.73,1.0),0,.10,.43,Color("#fff1cb"))
+		if kind==3:
+			g.tube(body,Vector3(0,.75,-1.0),0,.22,.62,c)
+	elif kind in [7,9]:
+		var bee=g.nature(body,"Bee",Vector3(0,.10,0),.8,0.0)
+		if not bee:
+			g.ball(body,Vector3(0,.75,0),Vector3(.9,.8,1.3),Color("#daa443"))
+			for x in [-1,1]:g.ball(body,Vector3(x*.6,1.05,0),Vector3(.9,.14,.45),Color("#b0eaff"))
+		for x in [-.2,.2]:g.ball(body,Vector3(x,.58,.59),Vector3(.13,.17,.10),eye,5)
+	elif kind==4:
+		g.box(body,Vector3(0,.67,0),Vector3(.94,.94,.72),c)
+		g.ball(body,Vector3(0,1.35,0),Vector3(.78,.65,.7),c.lightened(.2))
+		for x in [-1,1]:
+			g.box(body,Vector3(x*.66,.71,0),Vector3(.39,.91,.48),c.darkened(.16))
+			g.box(body,Vector3(x*.28,.13,0),Vector3(.37,.26,.5),c)
+			g.ball(body,Vector3(x*.19,1.37,.34),Vector3(.14,.18,.09),eye,5)
+	elif kind==6:
+		g.ball(body,Vector3(0,.48,-.08),Vector3(.9,.8,1.28),c)
+		g.ball(body,Vector3(0,.52,.59),Vector3(.65,.52,.65),c.darkened(.2))
+		for x in [-1,1]:
+			for j in range(4):
+				var leg=g.tube(body,Vector3(x*.64,.34,(j-1.5)*.31),.04,.09,.69,c)
+				leg.rotation.z=x*1.12
+			g.ball(body,Vector3(x*.15,.62,.88),Vector3(.14,.12,.09),eye,5)
+	else:
+		g.ball(body,Vector3(0,.59,0),Vector3(1.13,1.15,1.05),c,.7)
+		for x in [-1,1]:
+			g.tube(body,Vector3(x*.42,1.23,0),0,.18,.62,c.lightened(.25),1.0)
+			g.ball(body,Vector3(x*.22,.76,.51),Vector3(.14,.20,.1),eye,5)
+	body.scale=Vector3.ONE*size
+	var h:int=int((75+region*22+mini(g.level,150)*2+wave*8)*(3.1 if boss else (1.65 if elite else 1.0)))
+	var height:float=size*(1.6 if kind in [0,1,2,3,4,7,9,10,11] else 1.25)
+	var name_text:String=("BOSS " if boss else ("ELITE " if elite else ""))+ENEMY_NAMES[kind]
+	g.make_label(n,name_text,Vector3(0,height+.66,0),Color("#ff9b91") if boss else Color("#ffe8bf"),32)
+	var bar=g.make_label(n,"",Vector3(0,height+.27,0),Color("#8effae"),32)
+	bar.no_depth_test=true
+	var tele=ring(n,Vector3(0,.15,0),1.4+size*.18,Color("#ff4739"),2.8)
+	tele.hide()
+	var item={"id":id,"node":n,"model":body,"hp":h,"max":h,"boss":boss,"elite":elite,"bar":bar,"hit":fight_rng.randf_range(.4,1.7),"home":pos,"kind":kind,"size":size,"height":height,"windup":0.0,"tele":tele,"flash":0.0,"speed":fight_rng.randf_range(.9,1.65)}
+	creatures.append(item);refresh_hp(item)
+
+func refresh_hp(c:Dictionary):
+	var filled:int=clampi(ceili(float(c.hp)/float(c.max)*12),0,12)
+	c.bar.text="━".repeat(filled)+"─".repeat(12-filled)+"  %d/%d"%[maxi(0,c.hp),c.max]
+	c.bar.modulate=Color("#77ff9b") if filled>7 else (Color("#ffd35e") if filled>3 else Color("#ff6974"))
+
+func ring(parent:Node3D,pos:Vector3,radius:float,col:Color,glow:float)->MeshInstance3D:
+	var m=TorusMesh.new();m.inner_radius=radius*.88;m.outer_radius=radius;m.rings=24;m.ring_segments=8
+	return g.mesh(parent,m,pos,col,Vector3.ONE,glow)
+
+func combat_fx(pos:Vector3,col:Color,strong:bool):
+	if effects.size()>110:return
+	var n=Node3D.new();root.add_child(n);n.position=pos
+	var duration:float=.52 if strong else .34
+	var shock=ring(n,Vector3(0,.13,0),.72,col,5.5 if strong else 3.5)
+	var arc=ring(n,Vector3(0,1.0,0),.92,col,6.0 if strong else 3.8)
+	arc.rotation.z=.85
+	arc.rotation.x=.6
+	if g.quality>=2:
+		var glow=g.light(n,Vector3(0,1.0,0),col,5.0 if strong else 2.5,5.0)
+		var tw=n.create_tween();tw.tween_property(glow,"light_energy",0.0,duration)
+	var anim=n.create_tween().set_parallel(true)
+	anim.tween_property(shock,"scale",Vector3.ONE*(3.6 if strong else 2.3),duration)
+	anim.tween_property(arc,"scale",Vector3.ONE*2.2,duration)
+	anim.tween_property(arc,"rotation:y",TAU,duration)
+	effects.append({"node":n,"left":duration,"vel":Vector3.ZERO})
+	var amount:int=(18 if strong else 8) if g.quality>=2 else 5
+	for j in range(amount):
+		var angle:float=TAU*j/amount
+		var ray=g.ball(root,pos+Vector3(0,.8,0),Vector3(.10,.10,.40),col,5.5)
+		ray.rotation.y=-angle
+		effects.append({"node":ray,"left":duration,"vel":Vector3(cos(angle)*5.5,2.3,sin(angle)*5.5)})
+
+func coin_fx(pos:Vector3,count:int):
+	var visible_count:int=mini(count,8 if g.quality>=2 else 4)
+	for j in range(visible_count):
+		var coin=g.nature(root,"Coin",pos+Vector3(0,.8,0),.40)
+		if not coin:coin=g.ball(root,pos+Vector3(0,.8,0),Vector3(.35,.35,.10),Color("#ffcc3a"),2.5)
+		var angle:float=TAU*j/visible_count
+		var target:Vector3=pos+Vector3(cos(angle)*1.2,1.8,sin(angle)*1.2)
+		var tw=coin.create_tween()
+		tw.tween_property(coin,"position",target,.26).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		tw.parallel().tween_property(coin,"rotation:y",TAU,.26)
+		tw.tween_property(coin,"position",g.player.position+Vector3(0,1,0),.42)
+		tw.tween_callback(coin.queue_free)
+	g.play_sfx(g.loot_sound)
+
+func attack_nearest():
+	if not active() or creatures.is_empty():return
+	var best:int=-1;var score:float=INF
+	for i in range(creatures.size()):
+		var d:float=g.player.position.distance_to(creatures[i].node.position)
+		if d<score:score=d;best=i
+	if best>=0:move_to(creatures[best].node.position,"fight",best)
+
+func power_burst():
+	if not active() or burst_timer>0 or g.stamina<12:return
+	var hits:Array=[]
+	for i in range(creatures.size()):
+		if g.player.position.distance_to(creatures[i].node.position)<6.0:hits.append(i)
+	if hits.is_empty():g.say("Dekati musuh dulu!");return
+	burst_timer=8.0;g.stamina-=12;invincible=.55
+	combat_fx(g.player.position,g.weapon_color(),true);g.play_sfx(g.spell_sound)
+	for j in range(hits.size()-1,-1,-1):attack_creature(hits[j],true)
+
+func dodge():
+	if not active() or dodge_timer>0 or g.stamina<4:return
+	dodge_timer=2.2;invincible=.95;g.stamina-=4
+	var dir=Vector3(sin(g.body.rotation.y),0,cos(g.body.rotation.y))
+	var p:Vector3=g.player.position-dir*2.8
+	var q=safe_cell(p.x,p.z)
+	if not is_water(p.x,p.z) or bridge_at(p.z):
+		var a=safe_cell(g.player.position.x,g.player.position.z)
+		var route=nav.get_id_path(a,q)
+		if route.size()<=5 and not route.is_empty():g.player.position=ground(q.x,q.y)
+	path.clear();g.moving=false;task="";index=-1;g.stop_stride()
+	combat_fx(g.player.position,Color("#96f7ff"),false)
+	g.say("Hindar! Kebal sejenak")
+
+func heal():
+	if not active() or heal_timer>0 or g.hp>=100:return
+	if supplies.food<1:g.say("Bekal habis • kemah atau beli bekal");return
+	supplies.food-=1;heal_timer=8.0;g.hp=minf(100,g.hp+38);g.stamina=minf(100,g.stamina+20)
+	combat_fx(g.player.position,Color("#6eff9a"),true);g.chime();g.save_game()
+
+func spawn_wave_enemy():
+	var cap:int=12 if g.quality>=2 else 8
+	if creatures.size()>=cap:return
+	for j in range(12):
+		var angle:float=fight_rng.randf()*TAU
+		var r:float=fight_rng.randf_range(7.0,13.0)
+		var q=safe_cell(g.player.position.x+cos(angle)*r,g.player.position.z+sin(angle)*r)
+		var p=ground(q.x,q.y)
+		if p.distance_to(g.player.position)<5 or p.distance_to(portal.position)<5:continue
+		var route=nav.get_id_path(safe_cell(g.player.position.x,g.player.position.z),q)
+		if route.is_empty() or route.size()>19:continue
+		spawn_creature(next_enemy_id,p,false)
+		next_enemy_id+=1;return
 
 func rotate_camera():
 	camera_angle+=PI/4
@@ -462,6 +649,7 @@ func camera_tick(delta:float):
 	g.camera_focus=g.camera_focus.lerp(focus,1.0-exp(-delta*5.0))
 	var offset=Vector3(16,15,23).rotated(Vector3.UP,camera_angle)
 	g.camera.position=g.camera.position.lerp(g.camera_focus+offset,blend)
+	if g.shake_time>0:g.camera.position+=Vector3(sin(world_time*90)*.12,cos(world_time*75)*.08,0)*minf(1,g.shake_time*7)
 	g.camera.look_at(g.camera_focus)
 	g.camera.size=lerpf(g.camera.size,g.base_camera_size/g.zoom_factor,blend)
 
@@ -492,12 +680,12 @@ func tap(pos:Vector2):
 	var closest=999.0;var chosen=-1;var kind=""
 	for i in range(creatures.size()):
 		var c=creatures[i]
-		var d=pos.distance_to(g.camera.unproject_position(c.node.position+Vector3(0,.8,0)))
-		if d<47 and d<closest:closest=d;chosen=i;kind="fight"
+		var d=pos.distance_to(g.camera.unproject_position(c.node.position+Vector3(0,c.height*.48,0)))
+		if d<62+c.size*10 and d<closest:closest=d;chosen=i;kind="fight"
 	for i in range(resources.size()):
 		var r=resources[i]
 		var d=pos.distance_to(g.camera.unproject_position(r.node.position+Vector3(0,.45,0)))
-		if d<45 and d<closest:closest=d;chosen=i;kind="gather"
+		if kind!="fight" and d<45 and d<closest:closest=d;chosen=i;kind="gather"
 	if kind=="fight":move_to(creatures[chosen].node.position,kind,chosen)
 	elif kind=="gather":move_to(resources[chosen].node.position,kind,chosen)
 	else:move_to(ray_ground(pos),"walk",-1)
@@ -563,29 +751,49 @@ func burst(pos:Vector3,c:Color):
 		var n=g.ball(root,pos,Vector3(.11,.11,.11),c,2)
 		effects.append({"node":n,"left":.55,"vel":Vector3(region_random.randf_range(-1.8,1.8),region_random.randf_range(.8,2.3),region_random.randf_range(-1.8,1.8))})
 
-func attack_creature(i:int):
+func attack_creature(i:int,powered:bool=false):
 	if i<0 or i>=creatures.size():return
 	var c=creatures[i]
-	var dmg=g.WEAPON_DAMAGE[g.weapon_index]+int(g.weapon_levels[g.weapon_index])*5+g.combat_skill*3
-	if g.weapon_element>0:dmg+=6
-	if region_random.randf()<g.crit_chance:dmg*=2
-	c.hp-=dmg
-	c.bar.text="HP %d/%d"%[maxi(0,c.hp),c.max]
-	c.bar.modulate=Color("#ffae9a") if c.hp<c.max*.4 else Color("#8dffae")
+	var dmg:int=g.WEAPON_DAMAGE[g.weapon_index]+int(g.weapon_levels[g.weapon_index])*5+g.combat_skill*3
+	if g.weapon_element>0:dmg+=6+int(g.weapon_levels[g.weapon_index])
+	var critical:bool=powered or fight_rng.randf()<g.crit_chance+.08
+	if critical:dmg*=2
+	if powered:dmg=int(dmg*1.6)
+	c.hp-=dmg;c.flash=.20
+	refresh_hp(c)
+	var col:Color=g.weapon_color() if not critical else Color("#fff08a")
+	var hitpos:Vector3=c.node.position+Vector3(0,c.height*.45,0)
+	var number=g.combat_text(root,hitpos+Vector3(0,.6,0),("CRIT %d!" if critical else "%d")%dmg,col)
+	effects.append({"node":number,"left":.72,"vel":Vector3(0,2.0,0)})
+	combat_fx(c.node.position,col,critical)
 	g.attack_cooldown=g.WEAPON_SPEED[g.weapon_index]
-	g.stamina=maxf(0,g.stamina-1)
-	g.play_anim("1H_Melee_Attack_Chop");g.play_sfx(g.attack_sound)
-	burst(c.node.position+Vector3(0,.8,0),g.weapon_color())
+	if not powered:
+		g.stamina=maxf(0,g.stamina-1)
+		g.play_anim("1H_Ranged_Shoot" if g.weapon_index==3 else ("Spellcast_Shoot" if g.weapon_index==2 else "1H_Melee_Attack_Chop"))
+		g.play_sfx(g.attack_sound)
+	g.play_sfx(g.crit_sound if critical else g.hit_sound)
+	g.shake_time=.16 if critical else .06
 	if c.hp<=0:
-		g.kills+=1;g.coins+=25+region*15+(120 if c.boss else 0)
+		g.kills+=1;expedition_kills+=1;wave=1+int(expedition_kills/5)
+		var reward:int=26+region*15+wave*4+(120 if c.boss else (45 if c.elite else 0))
+		g.coins+=reward
 		g.award(18+region*4+(40 if c.boss else 0));g.play_sfx(g.death_sound)
+		coin_fx(c.node.position,reward)
+		g.hp=minf(100,g.hp+(16 if c.boss else 6))
+		g.stamina=minf(100,g.stamina+7)
 		if c.boss:
 			boss_done[str(region)+":"+str(g.village_day)]=true
 			supplies.relic+=3;g.crystals+=4
 			if region<5 and not discovered.has(region+1):discovered.append(region+1)
-			g.say("GUARDIAN kalah! Wilayah berikutnya terbuka.")
-		else:g.say("Monster kalah • loot diterima")
-		c.node.queue_free();creatures.remove_at(i);task="";index=-1;g.moving=false;g.action="";g.save_game()
+			g.say("GUARDIAN kalah! +%d koin • wilayah berikutnya terbuka"%reward)
+		else:
+			if fight_rng.randf()<.20:supplies.food+=1
+			if c.elite:supplies.ore+=2
+			g.say("%s kalah! +%d koin"%[ENEMY_NAMES[c.kind],reward])
+		c.node.queue_free();creatures.remove_at(i)
+		if index==i:task="";index=-1;g.moving=false;g.action="";path.clear()
+		elif task=="fight" and index>i:index-=1
+		g.save_game()
 
 func tick(delta:float):
 	if g.pause_game:
@@ -618,26 +826,49 @@ func tick(delta:float):
 		var e=effects[j];e.left-=delta
 		if e.left<=0:e.node.queue_free();effects.remove_at(j)
 		else:e.node.position+=e.vel*delta
+	dodge_timer=maxf(0,dodge_timer-delta);invincible=maxf(0,invincible-delta)
+	burst_timer=maxf(0,burst_timer-delta);heal_timer=maxf(0,heal_timer-delta);hit_lock=maxf(0,hit_lock-delta)
+	g.shake_time=maxf(0,g.shake_time-delta)
+	spawn_timer-=delta
+	if spawn_timer<=0:
+		spawn_timer=maxf(2.8,6.0-wave*.25);spawn_wave_enemy()
+	var engaged:int=0
 	for c in creatures:
-		c.hit=maxf(0,c.hit-delta)
-		var dist=Vector2(c.node.position.x-g.player.position.x,c.node.position.z-g.player.position.z).length()
-		if dist<4.5 and dist>1.3:
-			var goal=Vector3(g.player.position.x,c.node.position.y,g.player.position.z)
-			var n=c.node.position.move_toward(goal,delta*.72)
-			if not is_water(n.x,n.z) or bridge_at(n.z):
-				c.model.rotation.y=atan2(goal.x-n.x,goal.z-n.z)
-				c.node.position=ground(n.x,n.z)
-		c.model.position.y=absf(sin(world_time*4+c.id))*.14
-		if dist<1.6 and c.hit<=0:
-			c.hit=2.0;g.hp=maxf(0,g.hp-(5+region*2+(5 if c.boss else 0)))
-			g.set_mood("surprise",.7)
-			if g.hp<=0:
-				g.hp=50;g.coins=maxi(0,g.coins-10);go_home();g.say("Pingsan di petualangan, kembali ke kebun.");return
+		c.hit=maxf(0,c.hit-delta);c.flash=maxf(0,c.flash-delta)
+		var dist:float=Vector2(c.node.position.x-g.player.position.x,c.node.position.z-g.player.position.z).length()
+		var reach:float=1.25+c.size*.25
+		c.model.scale=Vector3.ONE*c.size*(1.06 if c.flash>0 else 1.0)
+		if c.windup>0:
+			c.windup=maxf(0,c.windup-delta)
+			if c.windup==0:
+				c.tele.hide();c.hit=2.1 if c.boss else 2.7
+				combat_fx(c.node.position,Color("#ff493a"),c.boss)
+				if dist<reach+.6 and invincible<=0 and hit_lock<=0:
+					var damage:int=mini(19,5+region+wave+(5 if c.boss else 0))
+					g.hp=maxf(0,g.hp-damage);hit_lock=.85;g.shake_time=.14
+					g.set_mood("surprise",.7);g.play_sfx(g.enemy_sound)
+					var label=g.combat_text(root,g.player.position+Vector3(0,2.5,0),"-%d HP"%damage,Color("#ff6878"))
+					effects.append({"node":label,"left":.8,"vel":Vector3(0,1.4,0)})
+					if g.hp<=0:
+						g.hp=50;g.coins=maxi(0,g.coins-10);go_home();g.say("Pingsan di petualangan, kembali ke kebun.");return
+			continue
+		if dist<9.5 and engaged<3:
+			engaged+=1
+			if dist>reach:
+				var goal=Vector3(g.player.position.x,c.node.position.y,g.player.position.z)
+				var next_pos:Vector3=c.node.position.move_toward(goal,delta*c.speed)
+				if not is_water(next_pos.x,next_pos.z) or bridge_at(next_pos.z):
+					c.model.rotation.y=lerp_angle(c.model.rotation.y,atan2(goal.x-c.node.position.x,goal.z-c.node.position.z),1.0-exp(-delta*6))
+					c.node.position=ground(next_pos.x,next_pos.z)
+					c.model.position.y=absf(sin(world_time*7+c.id))*.13
+			elif c.hit<=0 and g.player.position.distance_to(portal.position)>4:
+				c.windup=.8 if c.boss else .62
+				c.tele.show()
 	if g.moving:
 		var follow=destination
 		if task=="fight" and index>=0 and index<creatures.size():
 			var c=creatures[index]
-			if g.player.position.distance_to(c.node.position)<=float(g.WEAPON_RANGE[g.weapon_index])+0.65:
+			if g.player.position.distance_to(c.node.position)<=float(g.WEAPON_RANGE[g.weapon_index])+c.size*.40:
 				g.body.rotation.y=lerp_angle(g.body.rotation.y,atan2(c.node.position.x-g.player.position.x,c.node.position.z-g.player.position.z),1.0-exp(-delta*14.0))
 				if g.attack_cooldown<=0:attack_creature(index)
 				path.clear()
@@ -668,7 +899,8 @@ func tick(delta:float):
 	g.save_clock+=delta
 	if g.save_clock>=12:g.save_clock=0;g.save_game()
 	g.update_hud()
-	g.objective.text=REGION_NAMES[region]+" • Kayu %d | Bijih %d | Artefak %d"%[supplies.wood,supplies.ore,supplies.relic]
+	g.objective.text=REGION_NAMES[region]+" • Gelombang %d | Kalah %d | Musuh %d"%[wave,expedition_kills,creatures.size()]
+	combat_status.text="HP %d • Wave %d\n✦ %.0fs  ➜ %.0fs  ♥ %.0fs"%[g.hp,wave,burst_timer,dodge_timer,heal_timer]
 
 func update_map():
 	if not active():return
@@ -697,6 +929,9 @@ func update_map():
 		var p=Vector2i(roundi(r.node.position.x)+32,roundi(r.node.position.z)+32)
 		var ck=str(roundi(r.node.position.x/8.0))+":"+str(roundi(r.node.position.z/8.0))
 		if cells.has(ck):im.set_pixel(p.x,p.y,Color("#ffe19b"))
+	for c in creatures:
+		var marker=Vector2i(clampi(roundi(c.node.position.x)+32,0,63),clampi(roundi(c.node.position.z)+32,0,63))
+		if c.node.position.distance_to(g.player.position)<17:im.set_pixel(marker.x,marker.y,Color("#ff4a5b"))
 	var player_cell=Vector2i(clampi(roundi(g.player.position.x)+32,1,62),clampi(roundi(g.player.position.z)+32,1,62))
 	im.fill_rect(Rect2i(player_cell-Vector2i(1,1),Vector2i(3,3)),Color.WHITE)
 	if mini_tex==null:mini_tex=ImageTexture.create_from_image(im);mini.texture=mini_tex
@@ -767,16 +1002,8 @@ func explorer_ai():
 		if g.hp<45 and supplies.food>0 and supplies.wood>0 and adventure_timer<100:camp()
 		else:go_home()
 		return
-	var best=-1;var score=9999.0
-	for i in range(resources.size()):
-		var r=resources[i]
-		if r.type==5 and supplies.food<1:continue
-		if r.type==6 and r.id>=40 and r.id-40!=rune_progress:continue
-		var d=g.player.position.distance_to(r.node.position)
-		if d<score:score=d;best=i
-	if best>=0:move_to(resources[best].node.position,"gather",best);return
-	if g.hp>75 and creatures.size()>0 and g.weapon_levels[g.weapon_index]>=2:
-		move_to(creatures[0].node.position,"fight",0);return
+	if creatures.size()>0:
+		attack_nearest();return
 	go_home()
 
 func maybe_depart()->bool:

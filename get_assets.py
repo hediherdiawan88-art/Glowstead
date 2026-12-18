@@ -18,7 +18,7 @@ from urllib.parse import quote
 q=p/'quaternius'
 q.mkdir(exist_ok=True)
 base='https://raw.githubusercontent.com/Godot-Templates/Godot2.5D/c8eddde5731d431e2c14a158ff2cbac9fd0b26ef/Ultimate%20Platformer%20Pack%20-%20Dec%202021/'
-items={'Character.gltf':'Character/glTF/Character.gltf','Tree.gltf':'Nature/glTF/Tree.gltf','Tree_Fruit.gltf':'Nature/glTF/Tree_Fruit.gltf','Bush.gltf':'Nature/glTF/Bush.gltf','Grass_2.gltf':'Nature/glTF/Grass_2.gltf','Rock_1.gltf':'Nature/glTF/Rock_1.gltf','License.txt':'License.txt'}
+items={'Character.gltf':'Character/glTF/Character.gltf','Tree.gltf':'Nature/glTF/Tree.gltf','Tree_Fruit.gltf':'Nature/glTF/Tree_Fruit.gltf','Bush.gltf':'Nature/glTF/Bush.gltf','Grass_2.gltf':'Nature/glTF/Grass_2.gltf','Rock_1.gltf':'Nature/glTF/Rock_1.gltf','License.txt':'License.txt','Coin.gltf':'Powerups and Pickups/glTF/Coin.gltf','Bee.gltf':'Enemies/glTF/Bee.gltf'}
 for dest,src in items.items():
     target=q/dest
     if not target.exists():

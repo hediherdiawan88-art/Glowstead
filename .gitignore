@@ -20,3 +20,8 @@ assets/village_music_*.wav
 assets/step.wav
 
 assets/quaternius/
+
+assets/hit.wav
+assets/critical.wav
+assets/enemy_hit.wav
+assets/spell.wav

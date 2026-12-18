@@ -148,6 +148,17 @@ var sfx_on = true
 var bloom_on = true
 var bloom_intensity = 1.5
 var hud: Label
+var hud_header: PanelContainer
+var header_toggle: Button
+var right_toggle: Button
+var bottom_toggle: Button
+var compact_hp: ProgressBar
+var compact_hp_label: Label
+var hud_fold: Array[bool]=[false,false,false]
+var hit_sound: AudioStreamPlayer
+var crit_sound: AudioStreamPlayer
+var enemy_sound: AudioStreamPlayer
+var spell_sound: AudioStreamPlayer
 var objective: Label
 var status: Label
 var seed_label: Label
@@ -679,7 +690,8 @@ func make_ui():
 	theme.default_font_size=19
 	root.theme=theme
 	var header=PanelContainer.new()
-	header.position=Vector2(20,16)
+	hud_header=header
+	header.position=Vector2(20,55)
 	header.custom_minimum_size=Vector2(670,74)
 	header.add_theme_stylebox_override("panel",style(Color("#172c36e8")))
 	root.add_child(header)
@@ -703,19 +715,19 @@ func make_ui():
 	objective.modulate=Color("#bfe6b9")
 	v.add_child(objective)
 	status=Label.new()
-	status.position=Vector2(24,128)
+	status.position=Vector2(24,172)
 	status.add_theme_font_size_override("font_size",19)
 	status.modulate=Color("#fff1c4")
 	root.add_child(status)
 	build_hint=Label.new()
-	build_hint.position=Vector2(24,205)
+	build_hint.position=Vector2(24,247)
 	build_hint.modulate=Color("#ffecbc")
 	root.add_child(build_hint)
 	build_hint.hide()
 	var right=VBoxContainer.new()
 	farm_right=right
 	right.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
-	right.position=Vector2(-218,18)
+	right.position=Vector2(-218,59)
 	right.custom_minimum_size=Vector2(198,0)
 	root.add_child(right)
 	button(right,"PENGATURAN",show_settings)
@@ -796,7 +808,7 @@ func make_ui():
 	root.add_child(panel)
 	photo_button=Button.new()
 	photo_button.text="Foto"
-	photo_button.position=Vector2(20,162)
+	photo_button.position=Vector2(20,208)
 	photo_button.custom_minimum_size=Vector2(90,40)
 	photo_button.add_theme_stylebox_override("normal",style(Color("#315e5b")))
 	photo_button.pressed.connect(toggle_photo)
@@ -814,6 +826,24 @@ func make_ui():
 	scroll.add_child(menu)
 	panel.hide()
 	make_fishing_ui(root)
+	header_toggle=fold_button(root,"STATUS ▴",Vector2(20,12),0)
+	right_toggle=fold_button(root,"MENU ▴",Vector2(1062,12),1)
+	bottom_toggle=fold_button(root,"AKSI ▾",Vector2(20,575),2)
+	compact_hp=ProgressBar.new()
+	compact_hp.position=Vector2(176,16)
+	compact_hp.custom_minimum_size=Vector2(224,28)
+	compact_hp.show_percentage=false
+	compact_hp.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	compact_hp.add_theme_stylebox_override("background",style(Color("#291d2aee")))
+	compact_hp.add_theme_stylebox_override("fill",style(Color("#ef5965")))
+	root.add_child(compact_hp)
+	compact_hp_label=Label.new()
+	compact_hp_label.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	compact_hp_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	compact_hp_label.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+	compact_hp_label.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	compact_hp.add_child(compact_hp_label)
+	apply_hud_folds()
 	music=AudioStreamPlayer.new()
 	add_child(music)
 	music.stream=load("res://assets/music.wav")
@@ -828,6 +858,47 @@ func make_ui():
 	death_sound=make_audio("res://assets/defeat.wav",-10)
 	loot_sound=make_audio("res://assets/loot.wav",-12)
 	footstep=make_audio("res://assets/step.wav",-22)
+	hit_sound=make_audio("res://assets/hit.wav",-7)
+	crit_sound=make_audio("res://assets/critical.wav",-8)
+	enemy_sound=make_audio("res://assets/enemy_hit.wav",-9)
+	spell_sound=make_audio("res://assets/spell.wav",-8)
+
+func fold_button(parent:Control,txt:String,pos:Vector2,slot:int)->Button:
+	var b=Button.new()
+	b.text=txt
+	b.position=pos
+	b.custom_minimum_size=Vector2(138,37)
+	b.add_theme_stylebox_override("normal",style(Color("#214f52ec")))
+	b.pressed.connect(func():toggle_hud_fold(slot))
+	parent.add_child(b)
+	return b
+
+func toggle_hud_fold(slot:int):
+	hud_fold[slot]=not hud_fold[slot]
+	apply_hud_folds()
+
+func apply_hud_folds():
+	if not is_instance_valid(hud_header):return
+	var exploring=is_instance_valid(adventure) and adventure.active()
+	hud_header.visible=not hud_fold[0]
+	farm_right.visible=not exploring and not hud_fold[1]
+	farm_footer.visible=not exploring and not hud_fold[2]
+	if is_instance_valid(adventure):
+		adventure.side.visible=exploring and not hud_fold[1]
+		adventure.bottom.visible=exploring and not hud_fold[2]
+		adventure.combat_panel.visible=exploring and not hud_fold[2]
+	header_toggle.text="STATUS ▾" if hud_fold[0] else "STATUS ▴"
+	right_toggle.text="MENU ◀" if hud_fold[1] else "MENU ▶"
+	bottom_toggle.text="AKSI ▴" if hud_fold[2] else "AKSI ▾"
+	bottom_toggle.position.y=667 if hud_fold[2] else 575
+	status.position.y=58 if hud_fold[0] else 172
+	photo_button.position.y=94 if hud_fold[0] else 208
+
+func combat_text(parent:Node3D,pos:Vector3,txt:String,color:Color)->Label3D:
+	var label=make_label(parent,txt,pos,color,50)
+	label.no_depth_test=true
+	label.pixel_size=.011
+	return label
 
 func make_audio(path: String,volume: float) -> AudioStreamPlayer:
 	var a=AudioStreamPlayer.new()
@@ -885,7 +956,7 @@ func show_settings():
 	button(menu,"Intensitas glow: %.1f"%bloom_intensity,func(): bloom_intensity=1.0 if bloom_intensity>=2.5 else bloom_intensity+.5; update_quality(); show_settings())
 	button(menu,"Musik: "+("ON" if music_on else "OFF"),toggle_music)
 	button(menu,"Efek suara: "+("ON" if sfx_on else "OFF"),func(): sfx_on=not sfx_on; show_settings())
-	button(menu,"Versi 1.6.0",tap_version)
+	button(menu,"Versi 1.7.0",tap_version)
 	if unlocked:
 		button(menu,"AI Autopilot: "+("ON" if ai else "OFF"),func(): ai=not ai; show_settings())
 		button(menu,"Strategi AI: "+["Seimbang","Profit","Panen","Guardian","Progress","Peternak","Sosial","Explorer","Ultimate"][ai_mode],func(): ai_mode=(ai_mode+1)%9; show_settings())
@@ -992,6 +1063,9 @@ func update_hud():
 	if not is_instance_valid(hud):return
 	hud.text="GLOWSTEAD   •   Lv.%d   |   %d koin   |   Energi %d%%  |  HP %d"%[level,coins,int(stamina),int(hp)]
 	objective.text=SEASONS[season]+" H"+str(village_day)+"  •  "+"%s  •  XP %d/%d   •   Lumbung %d/%d   •   %s"%[biome(),xp,goal(),count_stock(),barn*12,"AI AKTIF" if ai else ("Malam" if sun.light_energy<.8 else "Siang")]
+	if is_instance_valid(compact_hp):
+		compact_hp.value=hp
+		compact_hp_label.text="HP %d / 100"%int(hp)
 	seed_label.text="%s | Kristal %d\n%d koin / benih"%[SEEDS[selected],crystals,PRICE[selected]]
 
 func _unhandled_input(event):
@@ -2670,7 +2744,7 @@ func select_seed(i:int):
 
 func update_village_audio(delta:float):
 	if not is_instance_valid(music):return
-	var target_theme=4 if action=="enemy" and moving else season
+	var target_theme=4 if (is_instance_valid(adventure) and adventure.active()) or (action=="enemy" and moving) else season
 	if music_theme!=target_theme:
 		music_theme=target_theme
 		music.stream=load("res://assets/village_music_%d.wav"%target_theme)

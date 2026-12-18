@@ -37,3 +37,10 @@ for k,(melody,beat,root) in enumerate([
         return .22*env*(math.sin(2*math.pi*f*local)+.24*math.sin(2*math.pi*f*2*local))+.065*math.sin(2*math.pi*bass*t)*math.sin(math.pi*(t%(beat*4))/(beat*4))**2
     write('village_music_%d.wav'%k,len(melody)*beat,phrase)
 write('step.wav',.10,lambda t:.22*math.exp(-t*42)*(random.random()*2-1))
+# Layered original arcade combat audio: bass impact, metallic harmonics, hiss and magic tails.
+def punch(t):
+    return .64*math.exp(-t*19)*math.sin(2*math.pi*(95*t-42*t*t))+.27*math.exp(-t*28)*(random.random()*2-1)+.17*math.exp(-t*12)*math.sin(2*math.pi*860*t)
+write('hit.wav',.32,punch)
+write('critical.wav',.64,lambda t:.55*math.exp(-t*10)*math.sin(2*math.pi*(145*t-65*t*t))+.18*math.exp(-t*16)*(random.random()*2-1)+.23*math.exp(-t*5)*math.sin(2*math.pi*(1300*t-650*t*t)))
+write('enemy_hit.wav',.40,lambda t:.57*math.exp(-t*12)*math.sin(2*math.pi*(82*t-35*t*t))+.26*math.exp(-t*17)*(random.random()*2-1))
+write('spell.wav',.80,lambda t:.28*math.exp(-t*4)*math.sin(2*math.pi*(260*t+560*t*t))+.32*math.exp(-t*6)*math.sin(2*math.pi*(120*t-40*t*t))+.12*math.exp(-t*7)*(random.random()*2-1))

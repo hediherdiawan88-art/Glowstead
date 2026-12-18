@@ -52,9 +52,15 @@ jobs:
           godot --headless --path . --script tests/village.gd
           godot --headless --path . --script tests/adventure.gd
           godot --headless --path . --script tests/fairytale.gd
-          godot --headless --path . --export-debug Android "$RUNNER_TEMP/Glowstead-Fairytale-Trails.apk"
-          test -s "$RUNNER_TEMP/Glowstead-Fairytale-Trails.apk"
+          godot --headless --path . --script tests/wildfire.gd
+          godot --headless --path . --export-debug Android "$RUNNER_TEMP/Glowstead-Wildfire-Arena.apk"
+          test -s "$RUNNER_TEMP/Glowstead-Wildfire-Arena.apk"
       - uses: actions/upload-artifact@v4
         with:
-          name: Glowstead-Fairytale-Trails
-          path: ${{ runner.temp }}/Glowstead-Fairytale-Trails.apk
+          name: Glowstead-Wildfire-Arena
+          path: ${{ runner.temp }}/Glowstead-Wildfire-Arena.apk
+      - name: Upload public Android signing utility (no keys)
+        uses: actions/upload-artifact@v4
+        with:
+          name: Android-signing-utility
+          path: ${{ env.ANDROID_HOME }}/build-tools/36.1.0/lib/apksigner.jar
