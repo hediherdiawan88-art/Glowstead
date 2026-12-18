@@ -16,3 +16,5 @@ assets/hooded.glb
 assets/*_texture.png
 assets/*_texture.png.import
 assets/portraits/
+assets/village_music_*.wav
+assets/step.wav

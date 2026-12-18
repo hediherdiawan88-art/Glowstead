@@ -1,9 +1,9 @@
 extends Node3D
 
-const SEEDS = ["Sunroot", "Moonberry", "Crystal Bloom", "Starfruit", "Aurora Lily"]
-const PRICE = [3, 7, 15, 27, 45]
-const VALUE = [13, 25, 49, 85, 145]
-const GROW = [9.0, 14.0, 19.0, 25.0, 32.0]
+const SEEDS = ["Sunroot", "Moonberry", "Crystal Bloom", "Starfruit", "Aurora Lily", "Honey Carrot", "Blush Radish", "Mint Leaf", "Cloud Pea", "Sakura Bean", "Pearl Onion", "Golden Corn", "Rose Tomato", "Dream Melon", "Ember Pepper", "Sun Mango", "Glow Grape", "Coral Berry", "Silver Potato", "Maple Pumpkin", "Amber Apple", "Copper Wheat", "Spice Beet", "Harvest Fig", "Ruby Squash", "Snow Cabbage", "Frost Turnip", "Ice Berry", "Winter Mint", "Blue Lotus", "Snowdrop", "Moon Plum", "Prism Orchid", "Celestial Rice", "Dragon Fruit", "Star Anise", "Eclipse Rose", "Spirit Mushroom", "Rainbow Fern", "Astral Blossom"]
+const PRICE = [3, 7, 15, 27, 45, 12, 15, 18, 21, 24, 27, 30, 33, 36, 39, 42, 45, 48, 51, 54, 57, 60, 63, 66, 69, 72, 75, 78, 81, 84, 87, 90, 93, 96, 99, 102, 105, 108, 111, 114]
+const VALUE = [13, 25, 49, 85, 145, 35, 44, 53, 62, 71, 80, 89, 98, 107, 116, 125, 134, 143, 152, 161, 170, 179, 188, 197, 206, 215, 224, 233, 242, 251, 260, 269, 278, 287, 296, 305, 314, 323, 332, 341]
+const GROW = [9.0, 14.0, 19.0, 25.0, 32.0, 16.0, 20.0, 24.0, 28.0, 32.0, 36.0, 40.0, 19.0, 23.0, 27.0, 31.0, 35.0, 39.0, 43.0, 22.0, 26.0, 30.0, 34.0, 38.0, 42.0, 46.0, 25.0, 29.0, 33.0, 37.0, 41.0, 45.0, 49.0, 28.0, 32.0, 36.0, 40.0, 44.0, 48.0, 52.0]
 const BIOMES = ["Green Valley","Golden Meadow","Whispering Forest","Crystal Lake","Frozen Highlands","Crimson Desert","Mystic Swamp","Enchanted Village","Celestial Garden","Eternal Farm"]
 const COLORS = [Color("#ffb647"),Color("#d98bff"),Color("#5ae9ff"),Color("#ff6ca0"),Color("#c6ff92")]
 const CHAR_NAMES=["Celeste","Kael","Arlo","Finn","Aurora","Luna"]
@@ -14,7 +14,7 @@ const WEAPON_DAMAGE=[16,22,13,12,27,10]
 const WEAPON_RANGE=[1.35,1.5,3.9,4.8,1.65,1.15]
 const WEAPON_SPEED=[.63,.85,.8,.72,1.05,.36]
 const ELEMENTS=["Normal","Api","Es","Petir","Racun"]
-const FISH_NAMES=["Sunfish","Silver Minnow","Pink Koi","River Perch","Golden Carp","Blue Tang","Pearl Guppy","Amber Trout","Coral Bream","Rain Bass","Jade Catfish","Moon Koi","Cloud Eel","Frost Salmon","Ruby Betta","Firefin","Mint Angelfish","Shadow Pike","Crystal Chub","Lotus Carp","Thunderfin","Starlight Koi","Aurora Trout","Dream Eel","Glitter Ray","Prism Bass","Ghostfish","Dragon Koi","Astral Carp","Celestial Leviathan"]
+const FISH_NAMES=["Sunfish","Silver Minnow","Pink Koi","River Perch","Golden Carp","Blue Tang","Pearl Guppy","Amber Trout","Coral Bream","Rain Bass","Jade Catfish","Moon Koi","Cloud Eel","Frost Salmon","Ruby Betta","Firefin","Mint Angelfish","Shadow Pike","Crystal Chub","Lotus Carp","Thunderfin","Starlight Koi","Aurora Trout","Dream Eel","Glitter Ray","Prism Bass","Ghostfish","Dragon Koi","Astral Carp","Celestial Leviathan","Blossom Koi","Sakura Perch","Sunbeam Tuna","Summer Jelly","Maple Salmon","Amber Eel","Snow Minnow","Ice Pearl","Festival Goldfish","Dream Dragonfish"]
 var hero_index=0
 var weapon_index=0
 var weapon_levels: Array=[1,1,1,1,1,1]
@@ -155,14 +155,66 @@ var sound: AudioStreamPlayer
 var rng = RandomNumberGenerator.new()
 var material_cache = {}
 var storage = "user://glowstead.json"
+const NPC_NAMES=["Mira","Rowan","Poppy","Kai","Sera","Aiden","Yuna","Theo","Nora","Rin","Elio","Faye"]
+const NPC_JOBS=["Tukang kebun","Nelayan","Koki","Pandai besi","Perawat hewan","Pengelana","Florist","Pedagang","Penjahit","Penjaga hutan","Pengrajin","Penyihir"]
+const SEASONS=["Spring","Summer","Autumn","Winter"]
+const DECOR_TYPES=["Lampion","Bangku","Pagar","Pot bunga","Air mancur","Gazebo","Gerbang","Patung kristal","Jembatan","Pohon ajaib"]
+const DECOR_COLORS=[Color("#ffcc83"),Color("#c3a2ff"),Color("#81dfc2"),Color("#f19ab6"),Color("#8acfff")]
+const DECOR_STYLE=["Emas","Ungu","Mint","Sakura","Es"]
+const WORKSHOPS=["Penggilingan","Toko roti","Dapur selai","Pabrik keju","Bengkel kayu","Alkimia","Dapur ikan","Penenun","Toko teh","Penyuling madu","Tempa kristal","Kedai sup","Pabrik pakan","Studio keramik","Rumah kaca"]
+const GOODS=["Tepung","Roti","Selai","Keju","Furnitur","Ramuan","Ikan panggang","Kain","Teh","Madu","Kristal halus","Sup","Pakan","Keramik","Benih ajaib"]
+var village_day=1
+var day_elapsed=0.0
+var season=0
+var friendship: Array=[]
+var quest_days: Array=[]
+var visitors: Array=[]
+var visit_clock=0.0
+var decor_data: Array=[]
+var decor_nodes: Array=[]
+var build_mode=0
+var build_type=0
+var build_style=0
+var build_rotation=0
+var build_selected=-1
+var build_preview: Node3D
+var build_hint: Label
+var garden_ground: MeshInstance3D
+var seasonal_ground: Array=[]
+var seasonal_leaves: Array=[]
+var village_flakes: Array=[]
+var animal_records: Array=[]
+var recipes: Array=[]
+var workshop_levels: Array=[]
+var production: Array=[]
+var goods_stock: Array=[]
+var market_day=0
+var market_seed=0
+var market_amount=3
+var market_claimed=false
+var auction_day=0
+var auction_bid=0
+var auction_timer=0.0
+var auction_npc=0
+var house_level=1
+var daily_catch=0
+var festival_claimed=0
+var villager_help_clock=0.0
+var garden_house: Node3D
+var workshop_nodes: Dictionary={}
+var music_theme=-1
+var footstep: AudioStreamPlayer
+var step_clock=0.0
 
 func _ready():
 	rng.seed = 9128
 	load_game()
+	while inventory.size()<SEEDS.size():inventory.append(0)
 	make_world()
 	setup_navigation()
 	rng.randomize()
 	setup_living_farm()
+	setup_village()
 	make_ui()
 	update_quality()
 	update_hud()
@@ -263,7 +315,7 @@ func pan_camera(previous: Vector2, current: Vector2):
 		free_focus=camera_focus
 		camera_free=true
 	var shift=ground_at(previous)-ground_at(current)
-	free_focus.x=clampf(free_focus.x+shift.x,-24 if estate>=1 else -13,13)
+	free_focus.x=clampf(free_focus.x+shift.x,-24 if estate>=1 else -13,23)
 	free_focus.z=clampf(free_focus.z+shift.z,-24 if estate>=2 else -12,12)
 
 func follow_player():
@@ -332,7 +384,7 @@ func make_world():
 	camera.look_at(Vector3(0,0,-0.6))
 	camera.current=true
 	box(self,Vector3(0,-0.7,0),Vector3(24,1.2,23),Color("#274d45"))
-	box(self,Vector3(0,-0.1,0),Vector3(23,0.25,22),Color("#50865b"))
+	seasonal_ground.append(box(self,Vector3(0,-0.1,0),Vector3(23,0.25,22),Color("#50865b")))
 	box(self,Vector3(0,0.04,0),Vector3(1.7,0.12,20),Color("#c2a47c"))
 	box(self,Vector3(0,0.04,3.8),Vector3(20,0.12,1.6),Color("#c2a47c"))
 	for i in range(52):
@@ -388,7 +440,7 @@ func make_world():
 
 func tree(pos: Vector3,s: float):
 	tube(self,pos+Vector3(0,.7*s,0),.14*s,.22*s,1.4*s,Color("#644b45"))
-	ball(self,pos+Vector3(0,1.55*s,0),Vector3(1.7,1.6,1.65)*s,Color("#225b50"))
+	seasonal_leaves.append(ball(self,pos+Vector3(0,1.55*s,0),Vector3(1.7,1.6,1.65)*s,Color("#225b50")))
 	ball(self,pos+Vector3(.45*s,1.85*s,.08),Vector3(1.15,1.35,1.1)*s,Color("#478d68"))
 	ball(self,pos+Vector3(-.35*s,2.1*s,.02),Vector3(.9,1.15,.9)*s,Color("#76bb79"))
 
@@ -497,12 +549,12 @@ func play_anim(name: String):
 		animator.play(name,0.15)
 
 func setup_navigation():
-	pathfinder.region=Rect2i(-23,-23,35,33)
+	pathfinder.region=Rect2i(-23,-23,47,34)
 	pathfinder.diagonal_mode=AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
 	pathfinder.update()
-	for x in range(-23,12):
+	for x in range(-23,24):
 		for z in range(-23,10):
-			if (z>=6 and abs(abs(x)-5)<=2) or (x>=9 and z>=-4 and z<=2):
+			if (z>=6 and abs(abs(x)-5)<=2) or (x>=9 and x<=11 and z>=-4 and z<=2):
 				pathfinder.set_point_solid(Vector2i(x,z))
 
 func refresh_land():
@@ -520,12 +572,16 @@ func plant_visual(i: int):
 	var n=Node3D.new()
 	p.node.add_child(n)
 	p.plant=n
-	var col=COLORS[p.seed]
+	var col=COLORS[int(p.seed)%COLORS.size()].lerp(DECOR_COLORS[int(p.seed/5)%5],.35 if p.seed>=5 else 0.0)
 	tube(n,Vector3(0,.36,0),.045,.055,.72,Color("#78c975"))
 	for side in [-1,1]:
 		var leaf=ball(n,Vector3(side*.22,.48,0),Vector3(.48,.14,.25),Color("#58be7c"))
 		leaf.rotation_degrees.z=side*35
-	ball(n,Vector3(0,.82,0),Vector3(.48,.53,.48),col,1.1 if p.seed>0 else .15)
+	if p.seed>=5 and int(p.seed)%3==0:
+		tube(n,Vector3(0,.71,0),.07,.26,.57,col,.45)
+	elif p.seed>=5 and int(p.seed)%3==1:
+		for dx in [-.19,.19]:ball(n,Vector3(dx,.72,.03),Vector3(.35,.40,.35),col,.6)
+	else:ball(n,Vector3(0,.82,0),Vector3(.48,.53,.48),col,1.1 if p.seed>0 else .15)
 	if p.seed>1:
 		for k in range(5):
 			var a=k*TAU/5
@@ -573,6 +629,11 @@ func make_ui():
 	status.add_theme_font_size_override("font_size",19)
 	status.modulate=Color("#fff1c4")
 	root.add_child(status)
+	build_hint=Label.new()
+	build_hint.position=Vector2(24,205)
+	build_hint.modulate=Color("#ffecbc")
+	root.add_child(build_hint)
+	build_hint.hide()
 	var right=VBoxContainer.new()
 	right.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
 	right.position=Vector2(-218,18)
@@ -622,6 +683,7 @@ func make_ui():
 	button(right,"KARAKTER",show_characters)
 	button(right,"BENGKEL",show_weapons)
 	button(right,"EKSPANSI",show_expansions)
+	button(right,"DESA & KREASI",show_village)
 	var footer=PanelContainer.new()
 	footer.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
 	footer.offset_left=20
@@ -658,8 +720,17 @@ func make_ui():
 	photo_button.add_theme_stylebox_override("normal",style(Color("#315e5b")))
 	photo_button.pressed.connect(toggle_photo)
 	canvas.add_child(photo_button)
+	var panel_body=VBoxContainer.new()
+	panel.add_child(panel_body)
+	button(panel_body,"TUTUP ×",close_menu)
+	var scroll=ScrollContainer.new()
+	scroll.custom_minimum_size=Vector2(480,448)
+	scroll.size_flags_vertical=Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
+	panel_body.add_child(scroll)
 	menu=VBoxContainer.new()
-	panel.add_child(menu)
+	menu.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	scroll.add_child(menu)
 	panel.hide()
 	make_fishing_ui(root)
 	music=AudioStreamPlayer.new()
@@ -675,6 +746,7 @@ func make_ui():
 	attack_sound=make_audio("res://assets/attack.wav",-10)
 	death_sound=make_audio("res://assets/defeat.wav",-10)
 	loot_sound=make_audio("res://assets/loot.wav",-12)
+	footstep=make_audio("res://assets/step.wav",-22)
 
 func make_audio(path: String,volume: float) -> AudioStreamPlayer:
 	var a=AudioStreamPlayer.new()
@@ -717,6 +789,8 @@ func open_menu(title: String):
 	l.add_theme_font_size_override("font_size",28)
 	menu.add_child(l)
 	panel.show()
+	var sc=menu.get_parent() as ScrollContainer
+	if sc:sc.scroll_vertical=0
 	pause_game=true
 
 func close_menu():
@@ -725,15 +799,15 @@ func close_menu():
 
 func show_settings():
 	open_menu("PENGATURAN")
-	button(menu,"Grafis: "+["Low","Medium","High","Ultra"][quality],func(): quality=(quality+1)%4; update_quality(); show_settings())
+	button(menu,"Grafis: "+["Low","Medium","High","Ultra","Ultra+"][quality],func(): quality=(quality+1)%5; update_quality(); show_settings())
 	button(menu,"Bloom: "+("ON" if bloom_on else "OFF"),func(): bloom_on=not bloom_on; update_quality(); show_settings())
 	button(menu,"Intensitas glow: %.1f"%bloom_intensity,func(): bloom_intensity=1.0 if bloom_intensity>=2.5 else bloom_intensity+.5; update_quality(); show_settings())
 	button(menu,"Musik: "+("ON" if music_on else "OFF"),toggle_music)
 	button(menu,"Efek suara: "+("ON" if sfx_on else "OFF"),func(): sfx_on=not sfx_on; show_settings())
-	button(menu,"Versi 1.3.0",tap_version)
+	button(menu,"Versi 1.4.0",tap_version)
 	if unlocked:
 		button(menu,"AI Autopilot: "+("ON" if ai else "OFF"),func(): ai=not ai; show_settings())
-		button(menu,"Strategi AI: "+["Seimbang","Profit","Panen","Guardian","Progress"][ai_mode],func(): ai_mode=(ai_mode+1)%5; show_settings())
+		button(menu,"Strategi AI: "+["Seimbang","Profit","Panen","Guardian","Progress","Peternak","Sosial","Explorer","Ultimate"][ai_mode],func(): ai_mode=(ai_mode+1)%9; show_settings())
 	button(menu,"Kembali",close_menu)
 
 func toggle_music():
@@ -752,6 +826,7 @@ func show_shop():
 	button(menu,"Alat Lv.%d → %d  |  %d koin"%[tool_grade,tool_grade+1,tool_grade*65],func(): upgrade("tool"); show_shop())
 	button(menu,"Lumbung Lv.%d → %d  |  %d koin"%[barn,barn+1,barn*80],func(): upgrade("barn"); show_shop())
 	button(menu,"Lahan Lv.%d  |  %d koin"%[land,land*110],func(): upgrade("land"); show_shop())
+	button(menu,"Katalog 40 benih",show_seed_catalog)
 	button(menu,"Jual otomatis: "+("ON" if auto_sell else "OFF"),func(): auto_sell=not auto_sell; show_shop())
 	button(menu,"Kembali",close_menu)
 
@@ -775,13 +850,13 @@ func upgrade(what: String):
 func update_quality():
 	env.glow_enabled=bloom_on
 	env.glow_intensity=bloom_intensity
-	env.glow_bloom=[.06,.11,.20,.33][quality]
+	env.glow_bloom=[.06,.11,.20,.33,.40][quality]
 	sun.shadow_enabled=quality>0
-	get_viewport().msaa_3d=[Viewport.MSAA_DISABLED,Viewport.MSAA_DISABLED,Viewport.MSAA_2X,Viewport.MSAA_4X][quality]
+	get_viewport().msaa_3d=[Viewport.MSAA_DISABLED,Viewport.MSAA_DISABLED,Viewport.MSAA_2X,Viewport.MSAA_4X,Viewport.MSAA_4X][quality]
 	for i in range(particles.size()):
-		particles[i][0].visible=i < [8,20,35,48][quality]
-	glow_light.light_energy=[.8,1.2,1.6,2.0][quality]
-	Engine.max_fps=[30,45,60,120][quality]
+		particles[i][0].visible=i < [8,20,35,48,48][quality]
+	glow_light.light_energy=[.8,1.2,1.6,2.0,2.4][quality]
+	Engine.max_fps=[30,45,60,90,120][quality]
 
 func say(s: String):
 	if is_instance_valid(status): status.text=s
@@ -792,7 +867,7 @@ func say(s: String):
 	elif "energi habis" in low:set_mood("tired",2)
 
 func next_seed():
-	selected=(selected+1)%min(5,1+int((level-1)/3))
+	selected=(selected+1)%unlocked_seed_count()
 	update_hud()
 
 func rest():
@@ -807,8 +882,8 @@ func count_stock() -> int:
 
 func sell_all():
 	var total=0
-	for i in range(5):
-		total+=inventory[i]*VALUE[i]
+	for i in range(SEEDS.size()):
+		total+=int(inventory[i])*VALUE[i]
 		inventory[i]=0
 	coins+=total
 	if total>0: say("Panen terjual +%d koin"%total); chime()
@@ -833,7 +908,7 @@ func update_hud():
 	update_portrait(0.0)
 	if not is_instance_valid(hud):return
 	hud.text="GLOWSTEAD   •   Lv.%d   |   %d koin   |   Energi %d%%  |  HP %d"%[level,coins,int(stamina),int(hp)]
-	objective.text="%s  •  XP %d/%d   •   Lumbung %d/%d   •   %s"%[biome(),xp,goal(),count_stock(),barn*12,"AI AKTIF" if ai else ("Malam" if sun.light_energy<.8 else "Siang")]
+	objective.text=SEASONS[season]+" H"+str(village_day)+"  •  "+"%s  •  XP %d/%d   •   Lumbung %d/%d   •   %s"%[biome(),xp,goal(),count_stock(),barn*12,"AI AKTIF" if ai else ("Malam" if sun.light_energy<.8 else "Siang")]
 	seed_label.text="%s | Kristal %d\n%d koin / benih"%[SEEDS[selected],crystals,PRICE[selected]]
 
 func _unhandled_input(event):
@@ -894,6 +969,13 @@ func handle_tap(pos: Vector2):
 	world_tap(pos)
 
 func world_tap(pos: Vector2):
+	if build_mode>0:
+		build_at(ground_at(pos))
+		return
+	for v in visitors:
+		if pos.distance_to(camera.unproject_position(v.node.position+Vector3(0,.8,0)))<35+zoom_factor*10:
+			show_npc(v.id)
+			return
 	# Use projected model center as well as ground point so tapping the face or bar works at close zoom.
 	var closest=-1
 	var screen_dist=38.0+zoom_factor*16
@@ -919,11 +1001,18 @@ func world_tap(pos: Vector2):
 			return
 	for i in range(animals.size()):
 		if hit.distance_to(animals[i].node.position)<1.1:
-			order("animal",i,animals[i].node.position)
+			show_animal(i)
 			return
 	if is_instance_valid(merchant) and hit.distance_to(merchant.position)<1.3:
 		show_merchant()
 		return
+	if hit.x>11.7 and hit.z< -5.5 and hit.z> -7.8:
+		if hit.x<15:show_market()
+		elif hit.x<19:show_workshops()
+		else:show_festival()
+		return
+	for w in workshop_nodes:
+		if hit.distance_to(workshop_nodes[w].position)<.8:show_workshop(int(w));return
 	if hit.x>7.9 and hit.x<11.3 and hit.z>-4.8 and hit.z<2.8:
 		order("fish",-1,Vector3(8,0,hit.z))
 		return
@@ -1001,14 +1090,19 @@ func make_label(parent: Node3D,txt: String,pos: Vector3,col: Color=Color.WHITE,s
 
 func spawn_enemy(force_kind: int=-1):
 	if enemies.size()>=min(7,2+int(level/5)):return
-	var kind=rng.randi_range(0,5) if force_kind<0 else force_kind
+	var kind=rng.randi_range(0,mini(19,6+int(level/2))) if force_kind<0 else clampi(force_kind,0,19)
 	var elite=rng.randf()<.13
 	var boss=level>=10 and level%10==0 and boss_spawned!=level
 	if boss:boss_spawned=level
 	var names=["Fire Slime","Ice Slime","Venom Slime","Thunder Slime","Mushroom","Forest Golem","Night Spirit"]
-	if force_kind<0 and sun.light_energy<.7 and rng.randf()<.4:kind=6
+	if force_kind<0 and sun.light_energy<.7 and rng.randf()<.4:kind=6 if level<12 else 13
 	var colors=[Color("#ff784a"),Color("#77dfff"),Color("#8ee55c"),Color("#e3baff"),Color("#ff7dad"),Color("#82a878"),Color("#b08cff")]
-	var col: Color=colors[kind]
+	var original_kind=kind
+	var family=kind%7
+	if original_kind>=7:
+		names.append_array(["Crystal Slime","Peach Slime","Mint Slime","Astral Slime","Rose Mushroom","Moss Golem","Moon Wisp","Ember Orb","Frost Orb","Poison Sprout","Storm Sprite","Pumpkin Imp","Starlight Guardian"])
+	var col: Color=colors[family].lerp(DECOR_COLORS[(original_kind/7)%5],.45 if original_kind>=7 else 0.0)
+	kind=family
 	var n=Node3D.new()
 	add_child(n)
 	n.position=Vector3(rng.randf_range(-8,8),0,rng.randf_range(-8,-6))
@@ -1037,7 +1131,9 @@ func spawn_enemy(force_kind: int=-1):
 	for x in [-.15,.15]:ball(model,Vector3(x,.55 if kind<5 else .91,.36),Vector3(.11,.15,.08),Color("#fff1b0"),1.2)
 	var mult=1.65 if boss else (1.24 if elite else 1.0)
 	model.scale=Vector3.ONE*mult
-	var name_text=("BOSS " if boss else ("ELITE " if elite else ""))+names[kind]
+	if original_kind>=7:
+		for side in [-1,1]:tube(model,Vector3(side*.37,.83,0),0,.14,.50,col.lightened(.35),.8)
+	var name_text=("BOSS " if boss else ("ELITE " if elite else ""))+names[original_kind]
 	var max_hp=int((24+level*2+(9 if kind==5 else 0))*(3.2 if boss else (1.65 if elite else 1)))
 	var label=make_label(n,name_text,Vector3(0,1.55*mult,0),Color("#ffd7a0"),30)
 	var bar=make_label(n,"",Vector3(0,1.24*mult,0),Color("#88ffc1"),28)
@@ -1151,6 +1247,7 @@ func open_crate(id: int):
 
 func ai_decide():
 	if stamina<15 or hp<35:rest();return
+	if village_ai():return
 	if crates.size()>0:
 		var nearest=0
 		for i in range(crates.size()):
@@ -1194,7 +1291,7 @@ func ai_decide():
 		if s>best_score:best_score=s;best=i
 	if best>=0 and best_score>0:
 		if plots[best].seed<0 and ai_mode==1:
-			selected=min(4, int((level-1)/3))
+			selected=unlocked_seed_count()-1
 			while selected>0 and coins<PRICE[selected]*3:selected-=1
 		order("plot",best,plots[best].node.position)
 	elif count_stock()>0:sell_all()
@@ -1206,6 +1303,8 @@ func _process(delta):
 		update_portrait(delta)
 		return
 	clock+=delta
+	update_village(delta)
+	update_village_audio(delta)
 	update_portrait(delta)
 	update_fishing(delta)
 	update_pond(delta)
@@ -1258,7 +1357,7 @@ func _process(delta):
 	for c in crates:c.orb.position.y=.85+.12*sin(clock*3)
 	for a in animals:
 		a.timer-=delta
-		a.ready=minf(12,a.ready+delta*.45)
+		a.ready=minf(12,a.ready+delta*.45*clampf(float(a.hunger)/70,.35,1.0))
 		if a.timer<=0:
 			a.timer=rng.randf_range(3,7)
 			if sun.light_energy<.65:a.goal=a.home
@@ -1282,10 +1381,11 @@ func _process(delta):
 	var daylight=(sin(clock*.035-0.9)+1.0)*.5
 	sun.light_energy=(.18+daylight*2.15)*(.65 if rain_time>0 else 1.0)+lightning_time*22
 	moon.light_energy=.35+(1-daylight)*.9
-	env.fog_enabled=rain_time>0 and quality>=2
-	env.fog_density=.012 if rain_time>0 else .0
+	env.fog_enabled=(rain_time>0 or season==3 or (quality>=4 and daylight<.35)) and quality>=2
+	env.fog_density=.012 if rain_time>0 else (.006 if season==3 else .003)
 	env.ambient_light_energy=.33+daylight*.36
-	env.background_color=Color("#111a38").lerp(Color("#759c9c"),daylight*.65)
+	env.background_color=Color("#111a38").lerp([Color("#a9cbbf"),Color("#81c6cf"),Color("#caa591"),Color("#a5c2e2")][season],daylight*.65)
+	sun.light_color=[Color("#ffd099"),Color("#fff1c1"),Color("#ffad76"),Color("#d5e5ff")][season]
 	for p in plots:
 		if p.seed>=0 and rain_time>0:p.water=true
 		if p.seed>=0 and p.water:
@@ -1356,9 +1456,12 @@ func _process(delta):
 func save_game():
 	var a=[]
 	for p in plots:a.append([p.seed,p.age,p.water])
+	var animal_save=[]
+	for a1 in animals:
+		animal_save.append({"name":a1.name,"kind":a1.kind,"hunger":a1.hunger,"happy":a1.happy,"health":a1.health,"age":a1.age,"ready":a1.ready})
 	var f=FileAccess.open(storage+".tmp",FileAccess.WRITE)
 	if not f:return
-	f.store_string(JSON.stringify({"coins":coins,"level":level,"xp":xp,"harvests":harvests,"tool":tool_grade,"barn":barn,"land":land,"inventory":inventory,"quality":quality,"ai":ai,"unlocked":unlocked,"mode":ai_mode,"bloom":bloom_on,"intensity":bloom_intensity,"music":music_on,"sfx":sfx_on,"auto_sell":auto_sell,"zoom":zoom_factor,"hp":hp,"kills":kills,"crystals":crystals,"fertilizer":fertilizer,"dragon":dragon_owned,"fish":fish,"products":farm_products,"skill_points":skill_points,"combat_skill":combat_skill,"farm_skill":farm_skill,"decorated":decorated,"last_saved":Time.get_unix_time_from_system(),"hero":hero_index,"weapon":weapon_index,"weapon_levels":weapon_levels,"element":weapon_element,"estate":estate,"rod":rod_level,"fish_collection":fish_collection,"plots":a}))
+	f.store_string(JSON.stringify({"coins":coins,"level":level,"xp":xp,"harvests":harvests,"tool":tool_grade,"barn":barn,"land":land,"inventory":inventory,"quality":quality,"ai":ai,"unlocked":unlocked,"mode":ai_mode,"bloom":bloom_on,"intensity":bloom_intensity,"music":music_on,"sfx":sfx_on,"auto_sell":auto_sell,"zoom":zoom_factor,"hp":hp,"kills":kills,"crystals":crystals,"fertilizer":fertilizer,"dragon":dragon_owned,"fish":fish,"products":farm_products,"skill_points":skill_points,"combat_skill":combat_skill,"farm_skill":farm_skill,"decorated":decorated,"last_saved":Time.get_unix_time_from_system(),"hero":hero_index,"weapon":weapon_index,"weapon_levels":weapon_levels,"element":weapon_element,"estate":estate,"rod":rod_level,"fish_collection":fish_collection,"plots":a,"selected":selected,"village_day":village_day,"day_elapsed":day_elapsed,"friendship":friendship,"quests":quest_days,"decor_data":decor_data,"animals":animal_save,"workshops":workshop_levels,"production":production,"goods":goods_stock,"market_day":market_day,"market_seed":market_seed,"market_amount":market_amount,"market_claimed":market_claimed,"auction_day":auction_day,"house_level":house_level,"daily_catch":daily_catch,"festival_claimed":festival_claimed}))
 	f.flush()
 	f.close()
 	if FileAccess.file_exists(storage):
@@ -1392,6 +1495,21 @@ func load_game():
 	rod_level=int(d.get("rod",1))
 	fish_collection=d.get("fish_collection",{})
 	saved_plots=d.get("plots",[])
+	selected=clampi(int(d.get("selected",0)),0,SEEDS.size()-1)
+	village_day=maxi(1,int(d.get("village_day",1)))
+	day_elapsed=float(d.get("day_elapsed",0))
+	friendship=d.get("friendship",[])
+	quest_days=d.get("quests",[])
+	decor_data=d.get("decor_data",[])
+	animal_records=d.get("animals",[])
+	workshop_levels=d.get("workshops",[])
+	production=d.get("production",[])
+	goods_stock=d.get("goods",[])
+	market_day=int(d.get("market_day",0));market_seed=int(d.get("market_seed",0));market_amount=int(d.get("market_amount",3));market_claimed=d.get("market_claimed",false)
+	auction_day=int(d.get("auction_day",0))
+	house_level=int(d.get("house_level",1))
+	daily_catch=int(d.get("daily_catch",0));festival_claimed=int(d.get("festival_claimed",0))
+	quality=clampi(quality,0,4);ai_mode=clampi(ai_mode,0,8)
 
 func load_plots():
 	for i in range(min(plots.size(),saved_plots.size())):
@@ -1403,6 +1521,12 @@ func load_plots():
 func setup_living_farm():
 	for i in range(9):
 		create_animal(i)
+	for i in range(9,mini(animal_records.size(),18)):
+		create_animal(clampi(int(animal_records[i].get("kind",0)),0,14))
+	for i in range(mini(animals.size(),animal_records.size())):
+		var a=animals[i];var r=animal_records[i]
+		for key in ["name","hunger","happy","health","age","ready"]:
+			if r.has(key):a[key]=r[key]
 	if dragon_owned:create_dragon()
 	spawn_crate(Vector3(1.7,0,4.8),1)
 	for i in range(36):
@@ -1415,12 +1539,13 @@ func create_animal(kind: int):
 	var n=Node3D.new()
 	add_child(n)
 	var home=Vector3(-8.3+float(kind%3)*1.9,0,5.1+float(kind/3)*1.5)
+	if kind>=9:home=Vector3(13.5+float(animals.size()%5)*1.6,0,5.2+float(animals.size()%2)*1.2)
 	n.position=home
 	var model=Node3D.new()
 	n.add_child(model)
-	var names=["Sapi","Ayam","Domba","Kucing","Anjing","Anak Ayam","Bebek","Kelinci","Anak Domba"]
-	var col=[Color("#e9e2d6"),Color("#fff0d9"),Color("#f4edec"),Color("#eaa45a"),Color("#c18b67"),Color("#fbe39a"),Color("#fff2a7"),Color("#d9b4c7"),Color("#e7ddd9")][kind]
-	if kind==1 or kind==5 or kind==6:
+	var names=["Sapi","Ayam","Domba","Kucing","Anjing","Anak Ayam","Bebek","Kelinci","Anak Domba","Kambing","Babi mini","Alpaka","Angsa","Lebah","Rubah"]
+	var col=[Color("#e9e2d6"),Color("#fff0d9"),Color("#f4edec"),Color("#eaa45a"),Color("#c18b67"),Color("#fbe39a"),Color("#fff2a7"),Color("#d9b4c7"),Color("#e7ddd9"),Color("#e5c8a5"),Color("#e9a5a8"),Color("#d8c1ab"),Color("#f4f0dc"),Color("#f9ca5a"),Color("#e28b4e")][kind]
+	if kind in [1,5,6,12,13]:
 		ball(model,Vector3(0,.37,0),Vector3(.56,.57,.59),col)
 		ball(model,Vector3(0,.74,.13),Vector3(.38,.38,.38),col)
 		tube(model,Vector3(0,.98,.12),.07,.10,.14,Color("#e86c5e"))
@@ -1432,7 +1557,7 @@ func create_animal(kind: int):
 		for x in [-.22,.22]:
 			for z in [-.38,.18]:ball(model,Vector3(x,.16,z),Vector3(.18,.32,.19),col.darkened(.16))
 		for x in [-.19,.19]:
-			if kind==3 or kind==4 or kind==7:tube(model,Vector3(x,.99,.33),0,.13,.30,col.darkened(.12))
+			if kind in [3,4,7,9,14]:tube(model,Vector3(x,.99,.33),0,.13,.30,col.darkened(.12))
 			else:ball(model,Vector3(x*1.4,.81,.37),Vector3(.20,.24,.17),col.darkened(.1))
 		if kind==0:
 			ball(model,Vector3(0,.58,.62),Vector3(.44,.28,.22),Color("#f0b3ad"))
@@ -1443,16 +1568,23 @@ func create_animal(kind: int):
 				for z in [-.36,0,.26]:ball(model,Vector3(x,.58,z),Vector3(.38,.43,.40),Color("#fff9ef"))
 		if kind>=3 and kind<=4:ball(model,Vector3(0,.65,-.65),Vector3(.16,.60,.18),col.darkened(.10))
 	for x in [-.11,.11]:ball(model,Vector3(x,.78 if kind==1 else .73,.32 if kind==1 else .60),Vector3(.065,.095,.06),Color("#38313e"))
-	if kind>=5:
+	if kind in [5,7,8,13]:
 		model.scale=Vector3.ONE*.63
 		n.position=Vector3(-6+float(kind-5)*1.5,0,4.8)
 		home=n.position
-	make_label(n,names[kind],Vector3(0,1.23 if kind<5 else .85,0),Color("#fff1d1"),25)
-	animals.append({"node":n,"model":model,"kind":kind,"home":home,"goal":home,"timer":rng.randf_range(1,5),"ready":0.0,"name":names[kind]})
+	if kind==10:ball(model,Vector3(0,.62,.62),Vector3(.32,.23,.24),Color("#e7848f"))
+	if kind==11:tube(model,Vector3(0,.82,.33),.20,.26,.60,col)
+	if kind==13:
+		for x in [-.32,.32]:ball(model,Vector3(x,.59,0),Vector3(.42,.09,.30),Color("#daf5ff"),.15)
+	if kind==14:ball(model,Vector3(0,.48,-.65),Vector3(.34,.42,.65),col)
+	var tag=make_label(n,names[kind],Vector3(0,1.28,0),Color("#fff1d1"),25)
+	animals.append({"node":n,"model":model,"kind":kind,"home":home,"goal":home,"timer":rng.randf_range(1,5),"ready":0.0,"name":names[kind],"hunger":100.0,"happy":75.0,"health":100.0,"age":0.0,"tag":tag})
 
 func care_animal(id: int):
 	if id<0 or id>=animals.size():return
 	var a=animals[id]
+	a.happy=minf(100,a.happy+15)
+	a.hunger=minf(100,a.hunger+12)
 	if a.ready<12:
 		a.ready=minf(12,a.ready+5)
 		say(a.name+" senang! Dirawat ♥")
@@ -1498,6 +1630,7 @@ func show_activities():
 	button(menu,"Telur naga: 12 kristal",func(): hatch_dragon(); show_activities())
 	button(menu,"Dekorasi kebun: 45 koin",func(): buy_decoration(); show_activities())
 	button(menu,"KOLEKSI IKAN / JORAN",show_fishing_shop)
+	button(menu,"DESA & KREASI",show_village)
 	button(menu,"Kembali",close_menu)
 
 func buy_skill(kind: String):
@@ -1684,7 +1817,7 @@ func launch_projectile(pos: Vector3):
 	tween.tween_callback(projectile.queue_free)
 
 func clamp_world(p: Vector3)->Vector3:
-	return Vector3(clampf(p.x,-22 if estate>=1 else -10,10),0,clampf(p.z,-22 if estate>=2 else -9,9))
+	return Vector3(clampf(p.x,-22 if estate>=1 else -10,22),0,clampf(p.z,-22 if estate>=2 else -9,9))
 
 func build_expansion(id: int,center: Vector3):
 	var region=Node3D.new()
@@ -1851,9 +1984,12 @@ func reel_fish():
 		var roll=rng.randf()+float(rod_level-1)*.018+(.06 if sun.light_energy<.8 else 0.0)+(.03 if rain_time>0 else 0.0)
 		var tier=0 if roll<.48 else (1 if roll<.76 else (2 if roll<.93 else (3 if roll<1.035 else 4)))
 		var index=tier*6+rng.randi_range(0,5)
+		if rng.randf()<.22:index=30+season*2+rng.randi_range(0,1)
+		if tier>=3 and rng.randf()<.25:index=38+rng.randi_range(0,1)
 		var name=FISH_NAMES[index]
 		fish_collection[name]=int(fish_collection.get(name,0))+1
 		fish+=1
+		daily_catch+=1
 		coins+=8+tier*14+rod_level*2
 		stamina=maxf(0,stamina-4)
 		award(4+tier*3)
@@ -1867,7 +2003,7 @@ func reel_fish():
 
 func show_fishing_shop():
 	open_menu("KOLEKSI IKAN")
-	button(menu,"Jenis ikan %d / 30 • Total %d"%[fish_collection.size(),fish],show_fish_collection)
+	button(menu,"Jenis ikan %d / 40 • Total %d"%[fish_collection.size(),fish],show_fish_collection)
 	button(menu,"Joran Lv.%d → %d • %d koin"%[rod_level,rod_level+1,rod_level*55],func():upgrade_rod();show_fishing_shop())
 	button(menu,"Ke kolam pancing",func():close_menu();order("fish",-1,Vector3(8,0,-1)))
 	button(menu,"Kembali",close_menu)
@@ -1881,7 +2017,7 @@ func upgrade_rod():
 	say("Joran berhasil ditingkatkan")
 
 func show_fish_collection():
-	open_menu("KOLEKSI IKAN %d/30"%fish_collection.size())
+	open_menu("KOLEKSI IKAN %d/40"%fish_collection.size())
 	var scroll=ScrollContainer.new()
 	scroll.custom_minimum_size=Vector2(440,350)
 	menu.add_child(scroll)
@@ -1892,3 +2028,583 @@ func show_fish_collection():
 		l.text=name+"  ×"+str(fish_collection[name]) if fish_collection.has(name) else "???  •  Belum ditemukan"
 		list.add_child(l)
 	button(menu,"Kembali",show_fishing_shop)
+
+# Living Village — original systems; legacy plot and inventory indices are unchanged.
+func setup_village():
+	while friendship.size()<12:friendship.append(0)
+	while quest_days.size()<12:quest_days.append(0)
+	while workshop_levels.size()<15:workshop_levels.append(0)
+	while goods_stock.size()<15:goods_stock.append(0)
+	season=int((village_day-1)/5)%4
+	garden_ground=box(self,Vector3(17,-.1,0),Vector3(12,.25,18),Color("#6fa36e"))
+	box(self,Vector3(17,-.7,0),Vector3(12,1.2,18),Color("#31584a"))
+	box(self,Vector3(11.5,.06,4),Vector3(3,.16,2),Color("#c0a781"))
+	box(self,Vector3(17,.04,4),Vector3(11,.1,1.5),Color("#c2a47c"))
+	make_label(self,"LIVING VILLAGE",Vector3(17,2.8,-8),Color("#fff4b9"),43)
+	for x in [12.5,21.5]:
+		for z in [-7.8,7.8]:
+			tree(Vector3(x,0,z),.8)
+	for x in [13,17,21]:
+		var stall=Node3D.new()
+		add_child(stall);stall.position=Vector3(x,0,-6.6)
+		box(stall,Vector3(0,.55,0),Vector3(2.4,.9,1.3),Color("#855847"))
+		for dx in [-1,1]:
+			for dz in [-.55,.55]:tube(stall,Vector3(dx,1.15,dz),.055,.075,2.2,Color("#674748"))
+		for j in range(6):
+			box(stall,Vector3(-1+j*.4,2.1,0),Vector3(.4,.13,1.8),DECOR_COLORS[(j+int(x))%5])
+		for j in range(3):ball(stall,Vector3(-.7+j*.65,1.08,0),Vector3(.38,.36,.36),DECOR_COLORS[j],.13)
+		light(stall,Vector3(0,1.8,.6),Color("#ffc77e"),1.2,3.0)
+	make_label(self,"PASAR",Vector3(13,2.7,-6.4),Color("#ffe2b3"),30)
+	make_label(self,"BENGKEL",Vector3(17,2.7,-6.4),Color("#ffe2b3"),30)
+	make_label(self,"KAFE",Vector3(21,2.7,-6.4),Color("#ffe2b3"),30)
+	garden_house=Node3D.new()
+	add_child(garden_house);garden_house.position=Vector3(21,0,7)
+	refresh_house()
+	for i in range(15):
+		if int(workshop_levels[i])>0:refresh_workshop_model(i)
+	for d in decor_data:
+		decor_nodes.append(make_decor(int(d.type),int(d.style),Vector3(float(d.x),0,float(d.z)),int(d.rot)))
+	for i in range(24):
+		var f=ball(self,Vector3(rng.randf_range(-10,22),rng.randf_range(.5,5),rng.randf_range(-9,8)),Vector3(.055,.055,.055),Color("#f3faff"),.55)
+		village_flakes.append(f)
+	apply_season()
+	refresh_market()
+	spawn_visitor(0)
+	spawn_visitor(1)
+
+func apply_season():
+	var grass=[Color("#69a666"),Color("#50865b"),Color("#b28a51"),Color("#c6deea")][season]
+	var leaves=[Color("#ffb2cd"),Color("#478d68"),Color("#ec9b4a"),Color("#abc9d8")][season]
+	for g in seasonal_ground:g.material_override=mat(grass)
+	if is_instance_valid(garden_ground):garden_ground.material_override=mat(grass.lightened(.1))
+	for l in seasonal_leaves:l.material_override=mat(leaves)
+	for f in village_flakes:f.visible=season==3
+
+func refresh_market():
+	if market_day==village_day:return
+	market_day=village_day
+	market_seed=rng.randi_range(0,mini(4,int((level-1)/3)))
+	market_amount=rng.randi_range(2,4)
+	market_claimed=false
+
+func market_price(i: int)->int:
+	return int(VALUE[i]*(1.4+float((village_day+i*3)%5)*.15))
+
+func next_village_day():
+	auction_timer=0;auction_bid=0;auction_npc=0
+	village_day+=1
+	day_elapsed=0
+	daily_catch=0
+	var new_season=int((village_day-1)/5)%4
+	if new_season!=season:
+		season=new_season
+		apply_season()
+		say("Musim baru: "+SEASONS[season]+"! Festival desa dimulai.")
+	else:say("Hari %d • pesanan pasar baru"%village_day)
+	refresh_market()
+	save_game()
+
+func update_village(delta: float):
+	day_elapsed+=delta
+	if day_elapsed>=180:next_village_day()
+	visit_clock+=delta
+	if visit_clock>20:
+		visit_clock=0
+		if visitors.size()<3:spawn_visitor(rng.randi_range(0,11))
+	for i in range(visitors.size()-1,-1,-1):
+		var v=visitors[i]
+		v.time-=delta;v.walk-=delta
+		if v.time<=0:
+			v.node.queue_free();visitors.remove_at(i)
+			continue
+		if v.walk<=0:
+			v.walk=rng.randf_range(4,9)
+			v.goal=Vector3(rng.randf_range(-8,7),0,rng.randf_range(3.7,5.2))
+		var dv:Vector3=v.goal-v.node.position
+		if dv.length()>.15:
+			v.node.position=v.node.position.move_toward(v.goal,delta*1.15)
+			v.model.rotation.y=atan2(dv.x,dv.z)
+			v.model.position.y=abs(sin(clock*8+v.id))*.08
+		else:v.model.position.y=sin(clock*3+v.id)*.025
+	for a in animals:
+		a.age+=delta
+		a.hunger=maxf(18,a.hunger-delta*.085)
+		a.happy=maxf(20,a.happy-delta*.045)
+		a.health=clampf(a.health+delta*(.035 if a.hunger>45 else -.018),25,100)
+		if int(a.kind) in [5,8]:
+			a.model.scale=Vector3.ONE*lerpf(.63,.98,clampf(a.age/240,0,1))
+		a.tag.text=a.name+(" ♥" if a.happy>=80 else "")+(" • Siap" if a.ready>=12 else "")
+	for k in range(production.size()-1,-1,-1):
+		var job=production[k]
+		job.left-=delta
+		if job.left<=0:
+			goods_stock[int(job.id)]+=int(job.qty)
+			production.remove_at(k)
+			say(GOODS[int(job.id)]+" selesai diproduksi!")
+	if auction_timer>0:
+		auction_timer=maxf(0,auction_timer-delta)
+		if auction_timer==0:finish_auction()
+	for f in village_flakes:
+		if f.visible:
+			f.position.y-=delta*.8
+			f.position.x+=delta*.12
+			if f.position.y<.1:f.position.y=4.8
+			if f.position.x>23:f.position.x=-10
+
+func spawn_visitor(id: int):
+	for v in visitors:
+		if int(v.id)==id:return
+	var node=Node3D.new()
+	add_child(node);node.position=Vector3(0,0,9)
+	var model=Node3D.new()
+	node.add_child(model)
+	var skin=Color("#ffd5bc")
+	var cloth=DECOR_COLORS[id%5].darkened(.15)
+	var hair=[Color("#754638"),Color("#463b58"),Color("#ba8952"),Color("#72514e")][id%4]
+	ball(model,Vector3(0,.64,0),Vector3(.58,.70,.48),cloth)
+	ball(model,Vector3(0,1.27,-.04),Vector3(.88,.85,.84),hair)
+	ball(model,Vector3(0,1.22,.14),Vector3(.77,.67,.63),skin)
+	for x in [-.16,.16]:
+		ball(model,Vector3(x,1.26,.43),Vector3(.10,.14,.045),Color("#453547"))
+		ball(model,Vector3(x-.02,1.29,.455),Vector3(.033,.042,.018),Color.WHITE,.15)
+		ball(model,Vector3(x*1.6,1.11,.385),Vector3(.12,.055,.04),Color("#f39ea8"))
+		ball(model,Vector3(x,.18,.07),Vector3(.25,.26,.35),hair)
+		ball(model,Vector3(x*2,.63,.04),Vector3(.18,.36,.18),skin)
+	ball(model,Vector3(0,1.10,.45),Vector3(.11,.034,.018),Color("#b85a6d"))
+	if id%2==0:
+		for x in [-.35,.35]:ball(model,Vector3(x,1.15,-.04),Vector3(.30,.69,.32),hair)
+		ball(model,Vector3(.29,1.57,.23),Vector3(.19,.19,.14),cloth,.4)
+	else:
+		tube(model,Vector3(0,1.65,-.03),.27,.48,.16,cloth)
+		ball(model,Vector3(0,1.72,-.03),Vector3(.58,.33,.57),cloth)
+	make_label(node,NPC_NAMES[id]+" ♡",Vector3(0,1.98,0),Color("#ffdfde"),31)
+	visitors.append({"id":id,"node":node,"model":model,"time":rng.randf_range(95,145),"walk":0.0,"goal":Vector3(0,0,4)})
+	say(NPC_NAMES[id]+" mampir ke kebun!")
+
+func show_village():
+	end_build()
+	open_menu("LIVING VILLAGE • "+SEASONS[season])
+	button(menu,"Kunjungi desa",func():close_menu();camera_free=true;free_focus=Vector3(17,0,0);set_zoom(1.15);order("walk",-1,Vector3(15,0,4)))
+	button(menu,"Tetangga & persahabatan",show_neighbors)
+	button(menu,"Kreasi kebun • %d dekorasi"%decor_data.size(),show_build)
+	button(menu,"Peternakan • %d hewan"%animals.size(),show_ranch)
+	button(menu,"Pasar & lelang",show_market)
+	button(menu,"Produksi & crafting",show_workshops)
+	button(menu,"Rumah Lv.%d • upgrade %d koin"%[house_level,house_level*180],func():upgrade_house();show_village())
+	button(menu,"Festival "+SEASONS[season],show_festival)
+	button(menu,"Kembali",close_menu)
+
+func show_neighbors():
+	open_menu("TETANGGA")
+	for i in range(12):
+		var present=false
+		for v in visitors:
+			if int(v.id)==i:present=true
+		button(menu,NPC_NAMES[i]+" • "+NPC_JOBS[i]+" • ♥ "+str(friendship[i])+(" • Mampir" if present else ""),func():show_npc(i))
+	button(menu,"Kembali",show_village)
+
+func show_npc(id: int):
+	open_menu(NPC_NAMES[id]+" • "+NPC_JOBS[id])
+	var l=Label.new()
+	l.text="Persahabatan ♥ %d/100"%int(friendship[id]);menu.add_child(l)
+	var present=false
+	for v in visitors:
+		if int(v.id)==id:present=true
+	if not present:
+		button(menu,"Undang mampir (5 koin)",func():if_invite(id);show_npc(id))
+	else:
+		var dialog=Label.new()
+		dialog.text=["Kebunmu cantik sekali!","Hari yang indah untuk panen!","Aku membawa cerita dari desa!"][int(village_day+id)%3]
+		dialog.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;menu.add_child(dialog)
+		button(menu,"Sapa & mengobrol",func():greet_npc(id);show_npc(id))
+		button(menu,"Hadiah satu hasil panen",func():gift_npc(id);show_npc(id))
+		button(menu,"Misi harian: 2 "+SEEDS[id%5],func():npc_quest(id);show_npc(id))
+		button(menu,"Minta bantuan (♥ 20)",func():npc_help(id);show_npc(id))
+	button(menu,"Kembali",show_neighbors)
+
+func if_invite(id: int):
+	if visitors.size()>=3:say("Tiga tamu sudah hadir.");return
+	if coins<5:say("Koin kurang");return
+	coins-=5;spawn_visitor(id)
+
+func greet_npc(id: int):
+	if int(quest_days[id])==-village_day or int(quest_days[id])==village_day:say("Sudah ngobrol hari ini.");return
+	friendship[id]=mini(100,int(friendship[id])+3)
+	quest_days[id]=-village_day
+	say(NPC_NAMES[id]+" tersenyum!");chime()
+
+func gift_npc(id: int):
+	for i in range(inventory.size()):
+		if inventory[i]>0:
+			inventory[i]-=1;friendship[id]=mini(100,int(friendship[id])+5);say("Hadiah diterima ♥");chime();save_game();return
+	say("Perlu hasil panen.")
+
+func npc_quest(id: int):
+	if int(quest_days[id])==village_day:say("Misi selesai hari ini.");return
+	var seed=id%5
+	if inventory[seed]<2:say("Bawa 2 "+SEEDS[seed]);return
+	inventory[seed]-=2;coins+=VALUE[seed]*3;friendship[id]=mini(100,int(friendship[id])+10);quest_days[id]=village_day;award(15);save_game()
+
+func npc_help(id: int):
+	if friendship[id]<20 or villager_help_clock>clock:say("Butuh persahabatan 20 / bantuan belum siap");return
+	villager_help_clock=clock+45
+	for p in plots:
+		if p.seed>=0:p.water=true
+	say(NPC_NAMES[id]+" membantu menyiram semua tanaman!");chime()
+
+func show_build():
+	open_menu("CREATIVE GARDEN")
+	button(menu,"Jenis: "+DECOR_TYPES[build_type],func():build_type=(build_type+1)%10;show_build())
+	button(menu,"Warna: "+DECOR_STYLE[build_style],func():build_style=(build_style+1)%5;show_build())
+	button(menu,"Rotasi: %d°"%(build_rotation*90),func():build_rotation=(build_rotation+1)%4;show_build())
+	button(menu,"Letakkan • %d koin"%(20+build_type*8),func():begin_build(1))
+	button(menu,"Pindah dekorasi (tap objek → tempat)",func():begin_build(2))
+	button(menu,"Putar dekorasi yang ada",func():begin_build(3))
+	button(menu,"Simpan kembali dekorasi (refund 50%)",func():begin_build(4))
+	button(menu,"Batal mode kreasi",func():end_build();close_menu())
+	button(menu,"Kembali",show_village)
+
+func begin_build(mode: int):
+	build_mode=mode;build_selected=-1
+	camera_free=true;free_focus=Vector3(17,0,0);set_zoom(1.3)
+	close_menu()
+	build_hint.text="KREASI: tap area desa x12–22 • buka DESA untuk batal"
+	build_hint.show()
+
+func end_build():
+	build_mode=0;build_selected=-1
+	if is_instance_valid(build_hint):build_hint.hide()
+
+func build_position_valid(pos:Vector3,skip:int=-1)->bool:
+	if pos.x<12 or pos.x>22 or pos.z< -4 or pos.z>3:return false
+	for i in range(decor_nodes.size()):
+		if i!=skip and pos.distance_to(decor_nodes[i].position)<1.45:return false
+	return true
+
+func build_at(point:Vector3):
+	var pos=Vector3(roundf(point.x),0,roundf(point.z))
+	if build_mode>=2 and build_selected<0:
+		for i in range(decor_nodes.size()):
+			if decor_nodes[i].position.distance_to(pos)<1.4:
+				if build_mode==2:
+					build_selected=i;build_hint.text="Tap lokasi baru untuk memindahkan";return
+				if build_mode==3:
+					decor_data[i].rot=(int(decor_data[i].rot)+1)%4
+					decor_nodes[i].rotation.y=float(decor_data[i].rot)*PI/2
+				else:
+					coins+=(20+int(decor_data[i].type)*8)/2
+					decor_nodes[i].queue_free();decor_nodes.remove_at(i);decor_data.remove_at(i)
+				end_build();save_game();return
+		say("Tap dekorasi yang ada.");return
+	if not build_position_valid(pos,build_selected):say("Lokasi bentrok / di luar area kreasi");return
+	if build_mode==2 and build_selected>=0:
+		decor_nodes[build_selected].position=pos;decor_data[build_selected].x=pos.x;decor_data[build_selected].z=pos.z
+	elif build_mode==1:
+		var cost=20+build_type*8
+		if decor_nodes.size()>=28:say("Area kreasi penuh");return
+		if coins<cost:say("Koin tidak cukup");return
+		coins-=cost
+		decor_data.append({"type":build_type,"style":build_style,"x":pos.x,"z":pos.z,"rot":build_rotation})
+		decor_nodes.append(make_decor(build_type,build_style,pos,build_rotation))
+	end_build();save_game();say("Dekorasi berhasil diatur!")
+
+func make_decor(kind:int,variant:int,pos:Vector3,rot:int)->Node3D:
+	var n=Node3D.new();add_child(n);n.position=pos;n.rotation.y=rot*PI/2
+	var c=DECOR_COLORS[variant]
+	var wood=Color("#885a46")
+	match kind:
+		0:
+			tube(n,Vector3(0,.7,0),.07,.11,1.4,wood)
+			ball(n,Vector3(0,1.48,0),Vector3(.43,.48,.43),c,2.2);light(n,Vector3(0,1.5,0),c,1.5,3)
+		1:
+			box(n,Vector3(0,.43,0),Vector3(1.3,.13,.5),c)
+			box(n,Vector3(0,.72,-.24),Vector3(1.3,.55,.11),wood)
+			for x in [-.45,.45]:box(n,Vector3(x,.22,0),Vector3(.13,.45,.4),wood)
+		2:
+			for x in [-.58,0,.58]:box(n,Vector3(x,.42,0),Vector3(.13,.84,.18),c)
+			for y in [.27,.65]:box(n,Vector3(0,y,0),Vector3(1.3,.11,.11),wood)
+		3:
+			tube(n,Vector3(0,.24,0),.36,.26,.48,wood)
+			for i in range(5):
+				var a=i*TAU/5
+				tube(n,Vector3(cos(a)*.2,.53,sin(a)*.2),.025,.04,.54,Color("#73b675"))
+				ball(n,Vector3(cos(a)*.2,.81,sin(a)*.2),Vector3(.21,.17,.21),c,.45)
+		4:
+			tube(n,Vector3(0,.13,0),.65,.60,.26,c)
+			tube(n,Vector3(0,.29,0),.52,.52,.035,Color("#76cfff"),.55)
+			tube(n,Vector3(0,.58,0),.07,.23,.7,c)
+			ball(n,Vector3(0,.99,0),Vector3(.18,.29,.18),Color("#9cecff"),1.5)
+		5:
+			for x in [-.55,.55]:
+				for z in [-.55,.55]:tube(n,Vector3(x,.75,z),.06,.09,1.5,wood)
+			tube(n,Vector3(0,1.58,0),0,.94,.6,c)
+		6:
+			for x in [-.58,.58]:tube(n,Vector3(x,.7,0),.1,.13,1.4,c)
+			box(n,Vector3(0,1.45,0),Vector3(1.42,.25,.26),wood)
+			ball(n,Vector3(0,1.62,0),Vector3(.30,.35,.30),c,1.2)
+		7:
+			tube(n,Vector3(0,.18,0),.42,.47,.36,wood)
+			tube(n,Vector3(0,.86,0),0,.33,1.03,c,1.7)
+		8:
+			for i in range(7):box(n,Vector3(0,.15+sin(i*PI/6)*.20,-.63+i*.21),Vector3(1.25,.12,.22),c)
+			for x in [-.63,.63]:box(n,Vector3(x,.64,0),Vector3(.08,.11,1.45),wood)
+		9:
+			tube(n,Vector3(0,.62,0),.14,.19,1.25,wood)
+			for i in range(5):
+				var a=i*TAU/5
+				ball(n,Vector3(cos(a)*.31,1.22+sin(a)*.21,sin(a)*.29),Vector3(.64,.65,.64),c,.22)
+	return n
+
+func refresh_house():
+	for n in garden_house.get_children():n.queue_free()
+	box(garden_house,Vector3(0,.63,0),Vector3(1.5,1.25,1.4),Color("#eec8a0"))
+	tube(garden_house,Vector3(0,1.40,0),0,1.12,.70,DECOR_COLORS[(house_level-1)%5])
+	box(garden_house,Vector3(0,.47,.72),Vector3(.42,.93,.08),Color("#85634c"))
+	for x in [-.48,.48]:box(garden_house,Vector3(x,.78,.74),Vector3(.3,.32,.06),Color("#ffde9a"),1.8)
+	make_label(garden_house,"RUMAH Lv."+str(house_level),Vector3(0,2.1,0),Color("#fff4cf"),26)
+
+func upgrade_house():
+	if house_level>=5 or coins<house_level*180:say("Koin kurang / rumah maksimal");return
+	coins-=house_level*180;house_level+=1;refresh_house();save_game()
+
+func show_ranch():
+	open_menu("PETERNAKAN")
+	for i in range(animals.size()):
+		var a=animals[i]
+		button(menu,a.name+" • ♥%d  Pakan %d%%"%[int(a.happy),int(a.hunger)],func():show_animal(i))
+	button(menu,"Adopsi hewan baru",show_adoption)
+	button(menu,"Kembali",show_village)
+
+func show_animal(i:int):
+	open_menu("RAWAT "+animals[i].name)
+	var a=animals[i]
+	var l=Label.new()
+	l.text="Kesehatan %d%% • Bahagia %d%%\nPakan %d%% • Usia %d hari\n%s"%[int(a.health),int(a.happy),int(a.hunger),int(a.age/180), "Siap dipanen" if a.ready>=12 else "Produksi sedang berjalan"]
+	menu.add_child(l)
+	button(menu,"Elus / panen hasil",func():care_animal(i);show_animal(i))
+	button(menu,"Beri pakan • 4 koin",func():feed_animal(i);show_animal(i))
+	button(menu,"Rawat kesehatan • 10 koin",func():if_heal_animal(i);show_animal(i))
+	var name_box=LineEdit.new();name_box.text=a.name;name_box.max_length=18;menu.add_child(name_box)
+	button(menu,"Simpan nama",func():a.name=name_box.text.strip_edges() if not name_box.text.strip_edges().is_empty() else a.name;save_game();show_animal(i))
+	button(menu,"Kembang biak • 60 koin",func():breed_animal(i);show_animal(i))
+	button(menu,"Kembali",show_ranch)
+
+func feed_animal(i:int):
+	if coins<4:return
+	coins-=4;animals[i].hunger=100;animals[i].happy=minf(100,animals[i].happy+10)
+
+func if_heal_animal(i:int):
+	if coins<10:return
+	coins-=10;animals[i].health=100;animals[i].happy=minf(100,animals[i].happy+5)
+
+func breed_animal(i:int):
+	if animals.size()>=18 or coins<60 or animals[i].happy<70:say("Butuh slot, 60 koin, dan bahagia 70%");return
+	coins-=60;create_animal(5 if int(animals[i].kind) in [1,5] else (8 if int(animals[i].kind) in [2,8] else int(animals[i].kind)))
+	animals[-1].model.scale=Vector3.ONE*.63
+	save_game();say("Anak hewan lahir!")
+
+func show_adoption():
+	open_menu("ADOPSI HEWAN")
+	var names=["Kambing","Babi mini","Alpaka","Angsa","Lebah","Rubah"]
+	for i in range(6):
+		button(menu,names[i]+" • "+str(75+i*15)+" koin",func():adopt_animal(i+9,75+i*15);show_adoption())
+	button(menu,"Kembali",show_ranch)
+
+func adopt_animal(kind:int,cost:int):
+	if coins<cost or animals.size()>=18:say("Koin atau slot ternak kurang");return
+	coins-=cost;create_animal(kind);save_game()
+
+func show_market():
+	open_menu("PASAR DESA • Hari "+str(village_day))
+	for i in range(unlocked_seed_count()):
+		if i>=5 and inventory[i]<=0:continue
+		button(menu,"Jual "+SEEDS[i]+" x1 • "+str(market_price(i))+" koin",func():market_sell(i);show_market())
+	button(menu,"Pesanan: %d %s • %d koin%s"%[market_amount,SEEDS[market_seed],market_price(market_seed)*market_amount+18," ✓" if market_claimed else ""],func():market_order();show_market())
+	button(menu,"Lelang harian: peti langka",show_auction)
+	button(menu,"Kembali",show_village)
+
+func market_sell(i:int):
+	if inventory[i]<1:say("Stok kosong");return
+	inventory[i]-=1;coins+=market_price(i);save_game()
+
+func market_order():
+	if market_claimed or inventory[market_seed]<market_amount:say("Pesanan sudah selesai / stok kurang");return
+	inventory[market_seed]-=market_amount
+	coins+=market_price(market_seed)*market_amount+18
+	market_claimed=true;award(14);save_game();say("Pesanan pasar berhasil!")
+
+func show_auction():
+	open_menu("LELANG PETI MAGIS")
+	if auction_day==village_day:
+		button(menu,"Lelang hari ini selesai",show_market)
+	else:
+		button(menu,"Bid %d koin • NPC: %d"%[maxi(40,maxi(auction_bid,auction_npc)+10),auction_npc],func():bid_auction();show_auction())
+		button(menu,"Lanjutkan waktu lelang (5 dtk)",func():advance_auction();show_auction())
+	button(menu,"Kembali",show_market)
+
+func bid_auction():
+	if auction_day==village_day:return
+	var bid=maxi(40,maxi(auction_bid,auction_npc)+10)
+	if coins<bid:say("Koin tidak cukup");return
+	auction_bid=bid
+	auction_timer=5
+
+func advance_auction():
+	if auction_timer<=0:return
+	if rng.randf()<.55 and auction_bid<130:
+		auction_npc=auction_bid+10
+		say("NPC menawarkan "+str(auction_npc)+" koin")
+		auction_timer=0
+	else:finish_auction()
+
+func finish_auction():
+	auction_timer=0
+	if auction_day==village_day:return
+	if auction_bid>auction_npc and coins>=auction_bid:
+		coins-=auction_bid
+		spawn_crate(player.position+Vector3(1,0,0),3)
+		say("Lelang menang! Peti magis muncul.")
+	else:say("NPC menang lelang.")
+	auction_day=village_day;auction_bid=0;auction_npc=0;save_game()
+
+func show_workshops():
+	open_menu("PRODUKSI & CRAFTING")
+	for i in range(15):
+		button(menu,WORKSHOPS[i]+" • "+GOODS[i]+(" x"+str(goods_stock[i]) if workshop_levels[i]>0 else " • terkunci"),func():show_workshop(i))
+	button(menu,"Kembali",show_village)
+
+func show_workshop(i:int):
+	open_menu(WORKSHOPS[i])
+	var l=Label.new()
+	l.text="Lv.%d • Stok %d\n%s"%[int(workshop_levels[i]),int(goods_stock[i]),recipe_text(i)]
+	for j in production:
+		if int(j.id)==i:l.text+="\nDiproses: %d detik (tutup menu)"%ceili(j.left)
+	menu.add_child(l)
+	button(menu,("Bangun" if workshop_levels[i]==0 else "Upgrade")+" • %d koin"%workshop_cost(i),func():buy_workshop(i);show_workshop(i))
+	button(menu,"Produksi "+GOODS[i],func():start_production(i);show_workshop(i))
+	button(menu,"Jual produk • %d koin"%(30+i*10),func():sell_good(i);show_workshop(i))
+	button(menu,"Kembali",show_workshops)
+
+func workshop_cost(i:int)->int:return 65+i*15+int(workshop_levels[i])*80
+
+func buy_workshop(i:int):
+	if workshop_levels[i]>=5 or coins<workshop_cost(i):say("Koin kurang / maksimal");return
+	coins-=workshop_cost(i);workshop_levels[i]+=1;refresh_workshop_model(i);save_game()
+
+func recipe_text(i:int)->String:
+	if i==1:return "1 Tepung"
+	if i in [3,7,9,12]:return "2 hasil ternak"
+	if i==6:return "1 ikan koleksi (total)"
+	if i in [4,5,10,13]:return "2 kristal"
+	return "2 "+SEEDS[i%5]
+
+func start_production(i:int):
+	if workshop_levels[i]<=0:say("Bangun bengkel terlebih dahulu");return
+	for j in production:
+		if int(j.id)==i:say("Produksi masih berjalan");return
+	if i==1:
+		if goods_stock[0]<1:say("Tepung kurang");return
+		goods_stock[0]-=1
+	elif i in [3,7,9,12]:
+		if farm_products<2:say("Hasil ternak kurang");return
+		farm_products-=2
+	elif i==6:
+		if fish<1:say("Ikan kurang");return
+		fish-=1
+	elif i in [4,5,10,13]:
+		if crystals<2:say("Kristal kurang");return
+		crystals-=2
+	else:
+		if inventory[i%5]<2:say("Panen kurang");return
+		inventory[i%5]-=2
+	production.append({"id":i,"left":maxf(5,22-int(workshop_levels[i])*3),"qty":1+int(workshop_levels[i]/3)})
+	save_game();say("Produksi dimulai!")
+
+func sell_good(i:int):
+	if goods_stock[i]<1:return
+	goods_stock[i]-=1;coins+=30+i*10;save_game()
+
+func show_festival():
+	open_menu("FESTIVAL "+SEASONS[season])
+	var l=Label.new()
+	l.text=["Festival Bunga: berikan 3 hasil panen","Turnamen Mancing: tangkap 3 ikan hari ini","Festival Panen: berikan 3 hasil panen","Festival Salju: berikan 3 kristal"][season]
+	menu.add_child(l)
+	button(menu,"Klaim hadiah musim",func():festival_reward();show_festival())
+	button(menu,"Kembali",show_village)
+
+func festival_reward():
+	var cycle=int((village_day-1)/5)+1
+	if festival_claimed==cycle:say("Hadiah musim sudah diambil.");return
+	if season==1:
+		if daily_catch<3:say("Tangkap 3 ikan hari ini");return
+	elif season==3:
+		if crystals<3:say("Perlu 3 kristal");return
+		crystals-=3
+	else:
+		if inventory[0]<3:say("Perlu 3 Sunroot");return
+		inventory[0]-=3
+	festival_claimed=cycle;coins+=120;award(30);spawn_crate(player.position+Vector3(1,0,0),3);save_game()
+
+func village_ai()->bool:
+	if ai_mode in [5,8]:
+		for i in range(animals.size()):
+			if animals[i].hunger<50 and coins>=4:feed_animal(i);return true
+			if animals[i].ready>=12:order("animal",i,animals[i].node.position);return true
+	if ai_mode in [6,8]:
+		for v in visitors:
+			var i=int(v.id)
+			if int(quest_days[i])!=village_day and inventory[i%5]>=2:npc_quest(i);return true
+			if abs(int(quest_days[i]))!=village_day:greet_npc(i);return true
+	if ai_mode in [1,8]:
+		if not market_claimed and inventory[market_seed]>=market_amount:market_order();return true
+		for i in range(goods_stock.size()):
+			if goods_stock[i]>0:sell_good(i);return true
+	if ai_mode in [7,8] and rng.randf()<.02 and daily_catch<3:
+		order("fish",-1,Vector3(8,0,-1));return true
+	return false
+
+func unlocked_seed_count()->int:
+	return mini(SEEDS.size(),1+int((level-1)/3))
+
+func show_seed_catalog():
+	open_menu("KATALOG BENIH")
+	for i in range(SEEDS.size()):
+		var unlocked_seed=i<unlocked_seed_count()
+		button(menu,SEEDS[i]+(" • %d koin • stok %d"%[PRICE[i],inventory[i]] if unlocked_seed else " • Lv.%d"%(i*3+1)),func():select_seed(i);show_seed_catalog())
+	button(menu,"Kembali",show_shop)
+
+func select_seed(i:int):
+	if i>=unlocked_seed_count():say("Benih masih terkunci");return
+	selected=i;save_game()
+
+func update_village_audio(delta:float):
+	if not is_instance_valid(music):return
+	var target_theme=4 if action=="enemy" and moving else season
+	if music_theme!=target_theme:
+		music_theme=target_theme
+		music.stream=load("res://assets/village_music_%d.wav"%target_theme)
+		if music_on:music.play()
+	if moving and sfx_on and is_instance_valid(footstep):
+		step_clock+=delta
+		if step_clock>.39:
+			step_clock=0
+			footstep.pitch_scale=.84 if player.position.x>12 else 1.03
+			footstep.play()
+
+
+func refresh_workshop_model(i:int):
+	if workshop_nodes.has(i):workshop_nodes[i].queue_free()
+	var n=Node3D.new()
+	add_child(n)
+	n.position=Vector3(12.6+float(i%5)*1.75,0,(-4.8 if i<5 else (6.0 if i<10 else 7.65)))
+	workshop_nodes[i]=n
+	var c=DECOR_COLORS[i%5]
+	box(n,Vector3(0,.51,0),Vector3(1.28,1.02,1.22),c.darkened(.22))
+	tube(n,Vector3(0,1.14,0),0,.96,.48,c)
+	box(n,Vector3(0,.38,.64),Vector3(.39,.75,.07),Color("#784e43"))
+	box(n,Vector3(.42,.78,.65),Vector3(.24,.24,.06),Color("#ffdaa4"),1.1)
+	make_label(n,GOODS[i]+" Lv."+str(int(workshop_levels[i])),Vector3(0,1.65,0),Color("#ffe2b8"),22)
+
+func _notification(what):
+	if what==NOTIFICATION_APPLICATION_PAUSED or what==NOTIFICATION_WM_CLOSE_REQUEST:
+		if is_instance_valid(player):save_game()

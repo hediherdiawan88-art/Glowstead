@@ -20,3 +20,20 @@ random.seed(71)
 write('attack.wav',.24,lambda t: .44*math.exp(-t*16)*(math.sin(2*math.pi*(650*t-900*t*t))*.55+(random.random()*2-1)*.45))
 write('defeat.wav',.45,lambda t: .35*math.exp(-t*7)*(math.sin(2*math.pi*(210*t-110*t*t))+.22*math.sin(2*math.pi*570*t)))
 write('loot.wav',.75,lambda t: .20*math.exp(-(t%0.12)*12)*math.sin(2*math.pi*[523,659,784,1047,1319,1568][min(5,int(t/.12))]*t)*math.exp(-t*1.8))
+# Original seasonal variations: warmer acoustic spring, bright summer, gentle
+# autumn, cold bells in winter, and a faster low-register combat arrangement.
+for k,(melody,beat,root) in enumerate([
+    ([72,76,79,81,79,76,74,72,69,72,76,79,76,74,72,67],.46,48),
+    ([67,71,74,79,81,79,74,71,72,76,79,84,81,79,76,74],.36,48),
+    ([69,72,76,74,72,69,67,64,65,69,72,76,74,72,69,65],.60,45),
+    ([72,79,84,86,84,79,76,72,74,81,86,89,86,81,78,74],.64,43),
+    ([48,55,60,63,58,55,62,65,50,57,62,65,60,57,55,62],.28,36)
+]):
+    def phrase(t):
+        idx=int(t/beat)%len(melody);local=t%beat
+        f=440*2**((melody[idx]-69)/12)
+        env=min(1,local/.018)*math.exp(-local*(5 if k!=3 else 2.4))
+        bass=440*2**((root+(idx//4%3)*3-69)/12)
+        return .22*env*(math.sin(2*math.pi*f*local)+.24*math.sin(2*math.pi*f*2*local))+.065*math.sin(2*math.pi*bass*t)*math.sin(math.pi*(t%(beat*4))/(beat*4))**2
+    write('village_music_%d.wav'%k,len(melody)*beat,phrase)
+write('step.wav',.10,lambda t:.22*math.exp(-t*42)*(random.random()*2-1))
