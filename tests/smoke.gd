@@ -110,7 +110,7 @@ func run():
 	assert(not scene.hud_root.visible)
 	scene.toggle_photo()
 	assert(scene.hud_root.visible)
-	for i in range(6):
+	for i in range(7):
 		scene.choose_hero(i)
 		assert(scene.hero_index==i and is_instance_valid(scene.hero_model) and is_instance_valid(scene.weapon_node))
 	for i in range(6):
@@ -138,8 +138,8 @@ func run():
 	scene.save_game()
 	var new_save=FileAccess.open("user://glowstead.json",FileAccess.READ)
 	var d=JSON.parse_string(new_save.get_as_text())
-	assert(d.estate==2 and d.hero==5 and d.weapon==5 and d.plots.size()==54)
-	print("PASS: v1.2 migration, six heroes, portraits, six weapons, two expansions, fishing mini-game, and all legacy gameplay")
+	assert(d.estate==2 and d.hero==6 and d.weapon==5 and d.plots.size()==54)
+	print("PASS: v1.2 migration, seven heroes, portraits, six weapons, two expansions, fishing mini-game, and all legacy gameplay")
 	scene.queue_free()
 	await process_frame
 	quit()

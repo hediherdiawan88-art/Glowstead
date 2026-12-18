@@ -51,9 +51,10 @@ jobs:
           godot --headless --path . --script tests/smoke.gd
           godot --headless --path . --script tests/village.gd
           godot --headless --path . --script tests/adventure.gd
-          godot --headless --path . --export-debug Android "$RUNNER_TEMP/Glowstead-Beyond-the-Valley.apk"
-          test -s "$RUNNER_TEMP/Glowstead-Beyond-the-Valley.apk"
+          godot --headless --path . --script tests/fairytale.gd
+          godot --headless --path . --export-debug Android "$RUNNER_TEMP/Glowstead-Fairytale-Trails.apk"
+          test -s "$RUNNER_TEMP/Glowstead-Fairytale-Trails.apk"
       - uses: actions/upload-artifact@v4
         with:
-          name: Glowstead-Beyond-the-Valley
-          path: ${{ runner.temp }}/Glowstead-Beyond-the-Valley.apk
+          name: Glowstead-Fairytale-Trails
+          path: ${{ runner.temp }}/Glowstead-Fairytale-Trails.apk

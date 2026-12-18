@@ -45,3 +45,9 @@ for i,(hair,shine,accent,cloth) in enumerate(palettes):
 <circle cx="128" cy="230" r="8" fill="#fbe6a2" stroke="#c59450" stroke-width="3"/>
 </svg>'''
         (p/f'{i}_{mood}.svg').write_text(svg)
+
+# Original portrait for the CC0 garden guardian: a cheerful blue long-eared creature.
+for mood in moods:
+    mouth = '<ellipse cx="128" cy="165" rx="11" ry="10" fill="#753f43"/>' if mood == 'surprise' else '<path d="M112 158 Q128 175 144 158" fill="none" stroke="#754d55" stroke-width="5" stroke-linecap="round"/>'
+    eyes = ''.join(f'<path d="M{x-13} 130 Q{x} 117 {x+13} 130" fill="none" stroke="#173b51" stroke-width="6" stroke-linecap="round"/>' if mood in ('happy','blink','tired') else f'<ellipse cx="{x}" cy="125" rx="13" ry="19" fill="#f8f7e8"/><ellipse cx="{x}" cy="128" rx="7" ry="12" fill="#173b51"/>' for x in (100,156))
+    (p/f'6_{mood}.svg').write_text(f'''<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256"><rect x="4" y="4" width="248" height="248" rx="42" fill="#276751" stroke="#c7e9a6" stroke-width="4"/><circle cx="128" cy="128" r="100" fill="#9fce9f"/><path d="M75 107 Q39 23 68 18 Q101 14 108 100 M181 107 Q217 23 188 18 Q155 14 148 100" fill="#458dd5" stroke="#234d83" stroke-width="5"/><path d="M74 86 L69 34 L94 93 M182 86 L187 34 L162 93" fill="none" stroke="#e8b56d" stroke-width="9" stroke-linecap="round"/><ellipse cx="128" cy="215" rx="65" ry="40" fill="#458dd5"/><ellipse cx="128" cy="137" rx="69" ry="61" fill="#458dd5" stroke="#234d83" stroke-width="4"/><ellipse cx="128" cy="149" rx="53" ry="39" fill="#e8b56d"/>{eyes}<ellipse cx="128" cy="151" rx="8" ry="5" fill="#754d55"/>{mouth}<path d="M128 194 l14 13 -14 18 -14 -18z" fill="#ffda8d"/></svg>''')

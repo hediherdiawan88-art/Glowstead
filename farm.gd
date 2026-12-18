@@ -6,8 +6,8 @@ const VALUE = [13, 25, 49, 85, 145, 35, 44, 53, 62, 71, 80, 89, 98, 107, 116, 12
 const GROW = [9.0, 14.0, 19.0, 25.0, 32.0, 16.0, 20.0, 24.0, 28.0, 32.0, 36.0, 40.0, 19.0, 23.0, 27.0, 31.0, 35.0, 39.0, 43.0, 22.0, 26.0, 30.0, 34.0, 38.0, 42.0, 46.0, 25.0, 29.0, 33.0, 37.0, 41.0, 45.0, 49.0, 28.0, 32.0, 36.0, 40.0, 44.0, 48.0, 52.0]
 const BIOMES = ["Green Valley","Golden Meadow","Whispering Forest","Crystal Lake","Frozen Highlands","Crimson Desert","Mystic Swamp","Enchanted Village","Celestial Garden","Eternal Farm"]
 const COLORS = [Color("#ffb647"),Color("#d98bff"),Color("#5ae9ff"),Color("#ff6ca0"),Color("#c6ff92")]
-const CHAR_NAMES=["Celeste","Kael","Arlo","Finn","Aurora","Luna"]
-const CHAR_ROLES=["Penyihir","Ksatria","Petualang","Pemburu","Penjelajah","Petani"]
+const CHAR_NAMES=["Celeste","Kael","Arlo","Finn","Aurora","Luna","Bramble"]
+const CHAR_ROLES=["Penyihir","Ksatria","Petualang","Pemburu","Penjelajah","Petani","Penjaga Kebun"]
 const CHAR_ASSETS=["player","knight","barbarian","rogue","hooded",""]
 const WEAPONS=["Pedang","Kapak","Tongkat Sihir","Busur","Palu","Belati"]
 const WEAPON_DAMAGE=[16,22,13,12,27,10]
@@ -15,7 +15,7 @@ const WEAPON_RANGE=[1.35,1.5,3.9,4.8,1.65,1.15]
 const WEAPON_SPEED=[.63,.85,.8,.72,1.05,.36]
 const ELEMENTS=["Normal","Api","Es","Petir","Racun"]
 const FISH_NAMES=["Sunfish","Silver Minnow","Pink Koi","River Perch","Golden Carp","Blue Tang","Pearl Guppy","Amber Trout","Coral Bream","Rain Bass","Jade Catfish","Moon Koi","Cloud Eel","Frost Salmon","Ruby Betta","Firefin","Mint Angelfish","Shadow Pike","Crystal Chub","Lotus Carp","Thunderfin","Starlight Koi","Aurora Trout","Dream Eel","Glitter Ray","Prism Bass","Ghostfish","Dragon Koi","Astral Carp","Celestial Leviathan","Blossom Koi","Sakura Perch","Sunbeam Tuna","Summer Jelly","Maple Salmon","Amber Eel","Snow Minnow","Ice Pearl","Festival Goldfish","Dream Dragonfish"]
-var hero_index=0
+var hero_index=6
 var weapon_index=0
 var weapon_levels: Array=[1,1,1,1,1,1]
 var weapon_element=0
@@ -113,9 +113,12 @@ var decorated = false
 var offline_seconds = 0.0
 const MIN_ZOOM = 1.0
 const MAX_ZOOM = 4.5
-var zoom_factor = 1.0
+var zoom_factor = 1.65
 var base_camera_size = 22.7
-var camera_origin = Vector3(16,23,22)
+var camera_origin = Vector3(16,17,23)
+var stride_speed: float = 0.0
+var seasonal_asset_leaves: Array = []
+var scenery_cache: Dictionary = {}
 var camera_focus = Vector3(0,0,-0.6)
 var zoom_label: Label
 var touch_points: Dictionary = {}
@@ -296,9 +299,9 @@ func update_zoom_camera(delta: float):
 	if not is_instance_valid(camera) or not is_instance_valid(player): return
 	var blend = 1.0 - exp(-delta * 8.0)
 	camera.size = lerpf(camera.size, base_camera_size / zoom_factor, blend)
-	var follow = smoothstep(1.0, 2.4, zoom_factor)
-	var desired_focus = free_focus if camera_free else Vector3(0,0,-0.6).lerp(player.position + Vector3(0,0.8,0), follow)
-	camera_focus = camera_focus.lerp(desired_focus, blend)
+	var follow = smoothstep(1.0, 2.0, zoom_factor)
+	var desired_focus = free_focus if camera_free else Vector3(0,0,-0.6).lerp(player.position + Vector3(0,1.0,0) + (Vector3(sin(body.rotation.y),0,cos(body.rotation.y))*.65 if moving else Vector3.ZERO), follow)
+	camera_focus = camera_focus.lerp(desired_focus, 1.0-exp(-delta*5.5))
 	camera.position = camera_origin + camera_focus - Vector3(0,0,-0.6)
 	if shake_time>0:
 		camera.position+=Vector3(sin(clock*90)*.045,cos(clock*77)*.035,0)*minf(1,shake_time*10)
@@ -390,7 +393,7 @@ func make_world():
 	add_child(moon)
 	camera=Camera3D.new()
 	camera.projection=Camera3D.PROJECTION_ORTHOGONAL
-	camera.position=Vector3(16,23,22)
+	camera.position=camera_origin
 	add_child(camera)
 	camera.look_at(Vector3(0,0,-0.6))
 	camera.current=true
@@ -403,6 +406,11 @@ func make_world():
 		var z=rng.randf_range(-10.5,10.5)
 		if abs(x)<9.4 and abs(z)<8.5: continue
 		tree(Vector3(x,0,z),rng.randf_range(0.7,1.35))
+	for i in range(40):
+		var x=rng.randf_range(-11.25,11.25)
+		var z=rng.randf_range(-10.7,10.7)
+		if absf(x)<9.3 and absf(z)<8.9:continue
+		nature(self,"Bush" if i%4==0 else "Grass_2",Vector3(x,.04,z),.20 if i%4==0 else .36,rng.randf()*TAU)
 	for i in range(95):
 		var x=rng.randf_range(-10.6,10.6)
 		var z=rng.randf_range(-10,10)
@@ -450,6 +458,9 @@ func make_world():
 		particles.append([p,p.position,rng.randf()*6.28])
 
 func tree(pos: Vector3,s: float):
+	var kind="Tree_Fruit" if rng.randf()<.23 else "Tree"
+	if nature(self,kind,pos,.39*s,rng.randf()*TAU,Color("#65965a"),true):
+		return
 	tube(self,pos+Vector3(0,.7*s,0),.14*s,.22*s,1.4*s,Color("#644b45"))
 	seasonal_leaves.append(ball(self,pos+Vector3(0,1.55*s,0),Vector3(1.7,1.6,1.65)*s,Color("#225b50")))
 	ball(self,pos+Vector3(.45*s,1.85*s,.08),Vector3(1.15,1.35,1.1)*s,Color("#478d68"))
@@ -486,14 +497,29 @@ func create_chibi():
 	weapon_mount=null
 	face_eyes.clear()
 	face_mouth=null
-	if hero_index<5:
+	if hero_index==6 and ResourceLoader.exists("res://assets/quaternius/Character.gltf"):
+		hero_model=load("res://assets/quaternius/Character.gltf").instantiate()
+		body.add_child(hero_model)
+		hero_model.scale=Vector3.ONE*.66
+		animator=hero_model.find_child("AnimationPlayer",true,false) as AnimationPlayer
+		if animator:
+			for clip in ["Idle","Run","Walk"]:
+				if animator.has_animation(clip):animator.get_animation(clip).loop_mode=Animation.LOOP_LINEAR
+			play_anim("Idle")
+		var rig=find_skeleton(hero_model)
+		if rig and rig.find_bone("Fist.R")>=0:
+			var grip=BoneAttachment3D.new()
+			rig.add_child(grip)
+			grip.bone_name="Fist.R"
+			weapon_mount=grip
+	elif hero_index<5:
 		var path="res://assets/"+CHAR_ASSETS[hero_index]+".glb"
 		if ResourceLoader.exists(path):
 			var model=load(path)
 			if model is PackedScene:
 				hero_model=model.instantiate()
 				body.add_child(hero_model)
-				hero_model.scale=Vector3.ONE*.82
+				hero_model.scale=Vector3.ONE*1.08
 				animator=hero_model.find_child("AnimationPlayer",true,false) as AnimationPlayer
 				if animator:
 					for anim in ["Idle","Running_A","Walking_A"]:
@@ -549,15 +575,56 @@ func hide_equipment(n: Node):
 	for c in n.get_children():hide_equipment(c)
 
 func choose_hero(i: int):
-	hero_index=clampi(i,0,5)
+	hero_index=clampi(i,0,6)
 	create_chibi()
 	set_mood("happy",2)
 	save_game()
 	say(CHAR_NAMES[hero_index]+" siap bertualang!")
 
 func play_anim(name: String):
-	if is_instance_valid(animator) and animator.has_animation(name) and animator.current_animation!=name:
-		animator.play(name,0.15)
+	if not is_instance_valid(animator):return
+	var clip=name
+	if hero_index==6:
+		clip={"Running_A":"Run","Walking_A":"Walk","Interact":"Duck","1H_Melee_Attack_Chop":"Punch","1H_Ranged_Shoot":"Punch","Spellcast_Shoot":"Wave"}.get(name,name)
+	if animator.has_animation(clip):
+		if animator.current_animation!=clip or not animator.is_playing():
+			animator.play(clip,.18)
+		animator.speed_scale=1.0
+
+# Turn gradually while keeping pathfinding on its original safe route.
+func stride(dir: Vector3, delta: float, max_speed: float, mount_height: float=0.0)->float:
+	stride_speed=move_toward(stride_speed,max_speed,delta*12.0)
+	body.rotation.y=lerp_angle(body.rotation.y,atan2(dir.x,dir.z),1.0-exp(-delta*14.0))
+	body.position.y=mount_height+(0.0 if is_instance_valid(animator) else absf(sin(clock*11))*.045)
+	if is_instance_valid(animator) and animator.current_animation in ["Run","Walk","Running_A","Walking_A"]:
+		animator.speed_scale=clampf(stride_speed/max_speed,.55,1.20)
+	return stride_speed
+
+func stop_stride(mount_height:float=0.0):
+	stride_speed=0.0
+	body.position.y=mount_height
+	if is_instance_valid(animator) and animator.current_animation in ["Run","Walk","Running_A","Walking_A"]:
+		play_anim("Idle")
+
+# General-purpose CC0 nature meshes. Geometry shared through the cached PackedScene.
+func nature(parent:Node3D,kind:String,pos:Vector3,scale_factor:float,yaw:float=0.0,leaf_color:Color=Color.TRANSPARENT,seasonal:bool=false)->Node3D:
+	if not scenery_cache.has(kind):
+		var path="res://assets/quaternius/"+kind+".gltf"
+		if not ResourceLoader.exists(path):return null
+		scenery_cache[kind]=load(path)
+	var n:Node3D=scenery_cache[kind].instantiate()
+	parent.add_child(n)
+	n.position=pos
+	n.rotation.y=yaw
+	n.scale=Vector3.ONE*scale_factor
+	if leaf_color.a>0.0 or seasonal:
+		for m in n.find_children("*","MeshInstance3D",true,false):
+			for i in range(m.mesh.get_surface_count()):
+				var surface=m.mesh.surface_get_material(i)
+				if surface and surface.resource_name=="Green":
+					if leaf_color.a>0.0:m.set_surface_override_material(i,mat(leaf_color))
+					if seasonal:seasonal_asset_leaves.append([m,i])
+	return n
 
 func setup_navigation():
 	pathfinder.region=Rect2i(-23,-23,47,34)
@@ -818,7 +885,7 @@ func show_settings():
 	button(menu,"Intensitas glow: %.1f"%bloom_intensity,func(): bloom_intensity=1.0 if bloom_intensity>=2.5 else bloom_intensity+.5; update_quality(); show_settings())
 	button(menu,"Musik: "+("ON" if music_on else "OFF"),toggle_music)
 	button(menu,"Efek suara: "+("ON" if sfx_on else "OFF"),func(): sfx_on=not sfx_on; show_settings())
-	button(menu,"Versi 1.5.0",tap_version)
+	button(menu,"Versi 1.6.0",tap_version)
 	if unlocked:
 		button(menu,"AI Autopilot: "+("ON" if ai else "OFF"),func(): ai=not ai; show_settings())
 		button(menu,"Strategi AI: "+["Seimbang","Profit","Panen","Guardian","Progress","Peternak","Sosial","Explorer","Ultimate"][ai_mode],func(): ai_mode=(ai_mode+1)%9; show_settings())
@@ -1459,14 +1526,12 @@ func _process(delta):
 			else: flat=next
 		var diff=flat-player.position
 		if diff.length()<(float(WEAPON_RANGE[weapon_index]) if action=="enemy" else .56) and (waypoints.is_empty() or action=="enemy"):
-			moving=false;body.position.y=0;do_action()
+			moving=false;stop_stride();do_action()
 		else:
-			player.position=player.position.move_toward(flat,delta*(3.6+tool_grade*.17))
-			body.rotation.y=atan2(diff.x,diff.z)
-			body.position.y=abs(sin(clock*12))*.10
+			player.position=player.position.move_toward(flat,delta*stride(diff,delta,3.6+tool_grade*.17))
 	else:
 		if not is_instance_valid(animator) or not animator.is_playing(): play_anim("Idle")
-		body.position.y=sin(clock*2)*.025
+		stop_stride()
 		if ai and fishing_state==0:ai_decide()
 	save_clock+=delta
 	if save_clock>12:save_clock=0;save_game()
@@ -1506,7 +1571,7 @@ func load_game():
 	kills=int(d.get("kills",0));crystals=int(d.get("crystals",0));fertilizer=int(d.get("fertilizer",0));dragon_owned=d.get("dragon",false)
 	fish=int(d.get("fish",0));farm_products=int(d.get("products",0));skill_points=int(d.get("skill_points",0));combat_skill=int(d.get("combat_skill",0));farm_skill=int(d.get("farm_skill",0));decorated=d.get("decorated",false)
 	offline_seconds=clampf(Time.get_unix_time_from_system()-float(d.get("last_saved",Time.get_unix_time_from_system())),0,3600)
-	hero_index=clampi(int(d.get("hero",0)),0,5)
+	hero_index=clampi(int(d.get("hero",6)),0,6)
 	weapon_index=clampi(int(d.get("weapon",0)),0,5)
 	weapon_levels=d.get("weapon_levels",[maxi(1,tool_grade),1,1,1,1,1])
 	weapon_element=clampi(int(d.get("element",0)),0,4)
@@ -1752,7 +1817,7 @@ func update_portrait(delta: float):
 
 func show_characters():
 	open_menu("PILIH KARAKTER")
-	for i in range(6):
+	for i in range(CHAR_NAMES.size()):
 		var b=Button.new()
 		b.text=CHAR_NAMES[i]+"  •  "+CHAR_ROLES[i]+("  ✓" if i==hero_index else "")
 		b.icon=load("res://assets/portraits/%d_normal.svg"%i)
@@ -2099,6 +2164,8 @@ func apply_season():
 	for g in seasonal_ground:g.material_override=mat(grass)
 	if is_instance_valid(garden_ground):garden_ground.material_override=mat(grass.lightened(.1))
 	for l in seasonal_leaves:l.material_override=mat(leaves)
+	for item in seasonal_asset_leaves:
+		if is_instance_valid(item[0]):item[0].set_surface_override_material(item[1],mat(leaves))
 	for f in village_flakes:f.visible=season==3
 
 func refresh_market():

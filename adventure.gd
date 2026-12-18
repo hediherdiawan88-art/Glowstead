@@ -152,7 +152,7 @@ func travel(i:int):
 	g.moving=false;g.action="";g.target=-1;g.waypoints.clear();path.clear()
 	task="";index=-1;adventure_timer=0
 	g.camera_free=false;camera_angle=0.0
-	g.set_zoom(1.15)
+	g.set_zoom(1.85)
 	g.camera_focus=g.player.position+Vector3(0,.8,0)
 	g.play_anim("Idle")
 	refresh_mount()
@@ -167,7 +167,7 @@ func clear_region():
 	if is_instance_valid(mount_model):mount_model.queue_free();mount_model=null
 	resources.clear();creatures.clear();effects.clear();river_fx.clear()
 	path.clear();task="";index=-1;g.moving=false;g.action=""
-	g.body.position.y=0
+	g.stop_stride()
 
 func go_home():
 	g.close_menu()
@@ -251,8 +251,10 @@ render_mode cull_disabled;
 void fragment(){
  float s=sin(UV.y*18.0-TIME*2.5+sin(UV.x*11.0))*0.5+0.5;
  float r=sin(UV.x*27.0+UV.y*12.0-TIME*1.6)*0.5+0.5;
- ALBEDO=mix(vec3(0.035,0.30,0.44),vec3(0.20,0.67,0.72),s*r);
- ROUGHNESS=0.19; METALLIC=0.35; EMISSION=vec3(0.015,0.09,0.12)*s;
+ float ripple=pow(s*r,4.0);
+ ALBEDO=mix(vec3(0.025,0.26,0.32),vec3(0.26,0.76,0.70),s*r);
+ ALBEDO=mix(ALBEDO,vec3(0.80,0.95,0.90),ripple*.72);
+ ROUGHNESS=mix(0.20,0.37,ripple); METALLIC=0.16; EMISSION=vec3(0.012,0.045,0.06)*s;
 }"""
 	river_material=ShaderMaterial.new();river_material.shader=shader
 	water.material_override=river_material
@@ -322,6 +324,13 @@ func build_scenery():
 		var p=ground(x,z)
 		g.ball(root,p+Vector3(0,.13,0),Vector3(.5,.34,.46),Color("#99a298"))
 		if j%3==0:g.ball(root,p+Vector3(.3,.25,.2),Vector3(.18,.22,.18),theme,.4)
+	# Independent CC0 foliage, placed away from the bridge approaches and portal.
+	for j in range(54):
+		var z=region_random.randf_range(-28,28)
+		var x=region_random.randf_range(-28,28)
+		if absf(x-river_x(z))<4.6 or (x< -18 and z>19):continue
+		var kind="Rock_1" if region in [1,2,4,5] or j%5==0 else ("Bush" if j%4==0 else "Grass_2")
+		g.nature(root,kind,ground(x,z),.17 if kind!="Grass_2" else .38,region_random.randf()*TAU)
 	# Distinct regional landmark.
 	var landmark=Node3D.new();root.add_child(landmark)
 	landmark.position=ground(22,-22)
@@ -371,6 +380,8 @@ func build_scenery():
 	if not boss_done.has(boss_key):spawn_creature(5,ground(23,-19),true)
 
 func make_tree(pos:Vector3,s:float):
+	if region in [0,3] and g.nature(root,"Tree_Fruit" if region_random.randf()<.24 else "Tree",pos,.47*s,region_random.randf()*TAU,REGION_COLORS[region].lightened(.18)):
+		return
 	var trunk=Color("#785b48")
 	var leaf=REGION_COLORS[region].lightened(.15)
 	g.tube(root,pos+Vector3(0,.85*s,0),.11*s,.23*s,1.7*s,trunk)
@@ -447,9 +458,9 @@ func rotate_camera():
 func camera_tick(delta:float):
 	if not is_instance_valid(g.camera):return
 	var blend=1.0-exp(-delta*7)
-	var focus=g.free_focus if g.camera_free else g.player.position+Vector3(0,.65,0)
-	g.camera_focus=g.camera_focus.lerp(focus,blend)
-	var offset=Vector3(16,23,22).rotated(Vector3.UP,camera_angle)
+	var focus=g.free_focus if g.camera_free else g.player.position+Vector3(0,1.0,0)+(Vector3(sin(g.body.rotation.y),0,cos(g.body.rotation.y))*.75 if g.moving else Vector3.ZERO)
+	g.camera_focus=g.camera_focus.lerp(focus,1.0-exp(-delta*5.0))
+	var offset=Vector3(16,15,23).rotated(Vector3.UP,camera_angle)
 	g.camera.position=g.camera.position.lerp(g.camera_focus+offset,blend)
 	g.camera.look_at(g.camera_focus)
 	g.camera.size=lerpf(g.camera.size,g.base_camera_size/g.zoom_factor,blend)
@@ -627,10 +638,10 @@ func tick(delta:float):
 		if task=="fight" and index>=0 and index<creatures.size():
 			var c=creatures[index]
 			if g.player.position.distance_to(c.node.position)<=float(g.WEAPON_RANGE[g.weapon_index])+0.65:
-				g.body.rotation.y=atan2(c.node.position.x-g.player.position.x,c.node.position.z-g.player.position.z)
+				g.body.rotation.y=lerp_angle(g.body.rotation.y,atan2(c.node.position.x-g.player.position.x,c.node.position.z-g.player.position.z),1.0-exp(-delta*14.0))
 				if g.attack_cooldown<=0:attack_creature(index)
 				path.clear()
-				g.body.position.y=.65 if is_instance_valid(mount_model) else 0.0
+				g.stop_stride(.65 if is_instance_valid(mount_model) else 0.0)
 				follow=g.player.position
 			elif path.is_empty():move_to(c.node.position,"fight",index)
 		if not path.is_empty():
@@ -640,17 +651,15 @@ func tick(delta:float):
 			var v=Vector3(follow.x-g.player.position.x,0,follow.z-g.player.position.z)
 			if v.length()>.05:
 				var speed=3.9+g.tool_grade*.12+(2.8 if is_instance_valid(mount_model) else 0.0)
-				var next=g.player.position+v.normalized()*minf(v.length(),speed*delta)
+				var next=g.player.position+v.normalized()*minf(v.length(),g.stride(v,delta,speed,.65 if is_instance_valid(mount_model) else 0.0)*delta)
 				g.player.position=ground(next.x,next.z)
-				g.body.rotation.y=atan2(v.x,v.z)
-				g.body.position.y=(.65 if is_instance_valid(mount_model) else 0.0)+absf(sin(world_time*12))*.08
 				if is_instance_valid(mount_model):mount_model.rotation.y=g.body.rotation.y
 		elif task!="fight":
 			g.moving=false;g.action="";g.play_anim("Idle")
 			if task=="gather":gather(index)
 			task="";index=-1
 	else:
-		g.body.position.y=(.65 if is_instance_valid(mount_model) else 0.0)+sin(world_time*2)*.018
+		g.stop_stride(.65 if is_instance_valid(mount_model) else 0.0)
 		if g.ai:explorer_ai()
 	if is_instance_valid(mount_model):mount_model.position.y=sin(world_time*6)*.055
 	map_timer+=delta
