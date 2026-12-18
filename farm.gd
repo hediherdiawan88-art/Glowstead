@@ -956,7 +956,7 @@ func show_settings():
 	button(menu,"Intensitas glow: %.1f"%bloom_intensity,func(): bloom_intensity=1.0 if bloom_intensity>=2.5 else bloom_intensity+.5; update_quality(); show_settings())
 	button(menu,"Musik: "+("ON" if music_on else "OFF"),toggle_music)
 	button(menu,"Efek suara: "+("ON" if sfx_on else "OFF"),func(): sfx_on=not sfx_on; show_settings())
-	button(menu,"Versi 1.7.0",tap_version)
+	button(menu,"Versi 1.8.0",tap_version)
 	if unlocked:
 		button(menu,"AI Autopilot: "+("ON" if ai else "OFF"),func(): ai=not ai; show_settings())
 		button(menu,"Strategi AI: "+["Seimbang","Profit","Panen","Guardian","Progress","Peternak","Sosial","Explorer","Ultimate"][ai_mode],func(): ai_mode=(ai_mode+1)%9; show_settings())

@@ -9,6 +9,7 @@ const RESOURCE_NAMES=["Kayu","Bijih","Benih liar","Ikan sungai","Peti","Hewan li
 const MOUNTS=["Baby Dragon","Mystic Deer","Spirit Fox"]
 const LIMIT=30.0
 var g
+var dungeon
 var region=-1
 var root: Node3D
 var nav=AStarGrid2D.new()
@@ -69,6 +70,7 @@ const ENEMY_NAMES=["Rage Rooster","Demon Goat","Crimson Boar","Thunder Wolf","St
 
 func setup(game,old:Dictionary):
 	g=game
+	dungeon=load("res://dungeon.gd").new();dungeon.setup(self,g,old.get("dungeon",{}))
 	discovered=old.get("discovered",[0])
 	seeds=old.get("seeds",[])
 	supplies.merge(old.get("supplies",{}),true)
@@ -86,6 +88,7 @@ func setup(game,old:Dictionary):
 	side.custom_minimum_size=Vector2(198,0)
 	g.hud_root.add_child(side)
 	g.button(side,"PETA DUNIA",show_map)
+	g.button(side,"DUNGEON",dungeon.show_menu)
 	g.button(side,"PULANG KE KEBUN",go_home)
 	g.button(side,"TAS & BEKAL",show_pack)
 	g.button(side,"TUNGGANGAN",show_mounts)
@@ -126,7 +129,7 @@ func setup(game,old:Dictionary):
 	fight_rng.randomize()
 
 func data()->Dictionary:
-	return {"discovered":discovered,"seeds":seeds,"supplies":supplies,"mounts":mounts,"mount":mount,"seen":seen,"taken":taken,"boss_done":boss_done,"trips":total_trips}
+	return {"discovered":discovered,"seeds":seeds,"supplies":supplies,"mounts":mounts,"mount":mount,"seen":seen,"taken":taken,"boss_done":boss_done,"trips":total_trips,"dungeon":dungeon.data()}
 
 func active()->bool:return region>=0
 func has_seed(i:int)->bool:return seeds.has(i)
@@ -139,13 +142,14 @@ func show_map():
 	for i in range(6):
 		var unlocked=discovered.has(i) or i<=int(g.level/7)
 		g.button(g.menu,REGION_NAMES[i]+(" ✓" if discovered.has(i) else (" • Jelajah" if unlocked else " • Lv."+str(i*7))),func():travel(i))
+	g.button(g.menu,"THE FORGOTTEN DEPTHS",dungeon.show_menu)
 	g.button(g.menu,"Pulang ke kebun",go_home)
 	g.button(g.menu,"Tas petualangan",show_pack)
 	g.button(g.menu,"Kembali",g.close_menu)
 
-func travel(i:int):
+func travel(i:int,underground:bool=false):
 	if i<0 or i>=6:return
-	if not discovered.has(i) and i>int(g.level/7):
+	if not underground and not discovered.has(i) and i>int(g.level/7):
 		g.say("Kalahkan guardian wilayah sebelumnya atau capai Lv."+str(i*7));return
 	g.close_menu()
 	if active():clear_region()
@@ -165,7 +169,7 @@ func travel(i:int):
 	region=i
 	spawn_timer=4.0;next_enemy_id=100;wave=1;expedition_kills=0
 	dodge_timer=0;burst_timer=0;heal_timer=0;invincible=0;hit_lock=0
-	if not discovered.has(i):discovered.append(i)
+	if not underground and not discovered.has(i):discovered.append(i)
 	total_trips+=1
 	root=Node3D.new();g.add_child(root)
 	root.name="ExpeditionRegion"
@@ -173,10 +177,12 @@ func travel(i:int):
 	rune_progress=0
 	for j in range(3):
 		if taken.has(resource_key(40+j)):rune_progress+=1
-	build_terrain()
-	build_navigation()
-	build_scenery()
-	g.player.position=Vector3(-23,walk_height(-23,24),24)
+	if underground:dungeon.build()
+	else:
+		build_terrain()
+		build_navigation()
+		build_scenery()
+		g.player.position=Vector3(-23,walk_height(-23,24),24)
 	destination=g.player.position
 	g.moving=false;g.action="";g.target=-1;g.waypoints.clear();path.clear()
 	task="";index=-1;adventure_timer=0
@@ -184,13 +190,14 @@ func travel(i:int):
 	g.set_zoom(1.65)
 	g.camera_focus=g.player.position+Vector3(0,.8,0)
 	g.play_anim("Idle")
-	refresh_mount()
+	if not underground:refresh_mount()
 	update_map()
 	g.apply_hud_folds()
-	g.say(REGION_NAMES[i]+" • Tap monster atau tekan SERANG!")
+	g.say(dungeon.label() if underground else REGION_NAMES[i]+" • Tap monster atau tekan SERANG!")
 	g.save_game()
 
 func clear_region():
+	dungeon.reset()
 	if is_instance_valid(root):
 		root.hide()
 		root.queue_free()
@@ -224,9 +231,10 @@ func go_home():
 
 func river_x(z:float)->float:return 2.5*sin(z*.17)+2.0*sin(z*.075+region*.7)
 func river_width(z:float)->float:return 2.7+.55*sin(z*.14+region)
-func bridge_at(z:float)->bool:return absf(z-9)<2.15 or absf(z+13)<2.15
-func is_water(x:float,z:float)->bool:return absf(x-river_x(z))<river_width(z)*.75
+func bridge_at(z:float)->bool:return not dungeon.active and (absf(z-9)<2.15 or absf(z+13)<2.15)
+func is_water(x:float,z:float)->bool:return not dungeon.walkable(x,z) if dungeon.active else absf(x-river_x(z))<river_width(z)*.75
 func height_at(x:float,z:float)->float:
+	if dungeon.active:return 0.0
 	var raw=1.10+sin(x*.15+region)*.85+cos(z*.18+region*.8)*.75+sin((x+z)*.21)*.52
 	raw+=3.6*exp(-((x+20)*(x+20)+(z+18)*(z+18))/140.0)
 	raw+=3.0*exp(-((x-21)*(x-21)+(z-20)*(z-20))/165.0)
@@ -329,7 +337,7 @@ func safe_cell(x:float,z:float)->Vector2i:
 			for dz in range(-r,r+1):
 				var n=q+Vector2i(dx,dz)
 				if nav.is_in_boundsv(n) and not nav.is_point_solid(n):return n
-	return Vector2i(-23,24)
+	return dungeon.centers[6] if dungeon.active else Vector2i(-23,24)
 
 func build_scenery():
 	var theme=ACCENT[region]
@@ -530,14 +538,20 @@ func spawn_creature(id:int,pos:Vector3,boss:bool,forced:int=-1):
 			g.ball(body,Vector3(x*.22,.76,.51),Vector3(.14,.20,.1),eye,5)
 	body.scale=Vector3.ONE*size
 	var h:int=int((75+region*22+mini(g.level,150)*2+wave*8)*(3.1 if boss else (1.65 if elite else 1.0)))
+	if dungeon.active and not boss:h=int(h*(1.0+mini(dungeon.floor_no,25)*.105))
 	var height:float=size*(1.6 if kind in [0,1,2,3,4,7,9,10,11] else 1.25)
 	var name_text:String=("BOSS " if boss else ("ELITE " if elite else ""))+ENEMY_NAMES[kind]
+	var affix=0
+	if dungeon.active and not boss and fight_rng.randf()<.45:
+		affix=fight_rng.randi_range(1,4)
+		name_text=["","FRENZY ","ARMORED ","VAMPIRIC ","VOLATILE "][affix]+name_text
+		if affix==2:h=int(h*1.4)
 	g.make_label(n,name_text,Vector3(0,height+.66,0),Color("#ff9b91") if boss else Color("#ffe8bf"),32)
 	var bar=g.make_label(n,"",Vector3(0,height+.27,0),Color("#8effae"),32)
 	bar.no_depth_test=true
 	var tele=ring(n,Vector3(0,.15,0),1.4+size*.18,Color("#ff4739"),2.8)
 	tele.hide()
-	var item={"id":id,"node":n,"model":body,"hp":h,"max":h,"boss":boss,"elite":elite,"bar":bar,"hit":fight_rng.randf_range(.4,1.7),"home":pos,"kind":kind,"size":size,"height":height,"windup":0.0,"tele":tele,"flash":0.0,"speed":fight_rng.randf_range(.9,1.65)}
+	var item={"id":id,"node":n,"model":body,"hp":h,"max":h,"boss":boss,"elite":elite,"bar":bar,"hit":fight_rng.randf_range(.4,1.7),"home":pos,"kind":kind,"size":size,"height":height,"windup":0.0,"tele":tele,"flash":0.0,"affix":affix,"speed":fight_rng.randf_range(.9,1.65)*(1.6 if affix==1 else 1.0)}
 	creatures.append(item);refresh_hp(item)
 
 func refresh_hp(c:Dictionary):
@@ -598,7 +612,7 @@ func power_burst():
 	if not active() or burst_timer>0 or g.stamina<12:return
 	var hits:Array=[]
 	for i in range(creatures.size()):
-		if g.player.position.distance_to(creatures[i].node.position)<6.0:hits.append(i)
+		if g.player.position.distance_to(creatures[i].node.position)<6.0 and (not dungeon.active or dungeon.line_clear(g.player.position,creatures[i].node.position)):hits.append(i)
 	if hits.is_empty():g.say("Dekati musuh dulu!");return
 	burst_timer=8.0;g.stamina-=12;invincible=.55
 	combat_fx(g.player.position,g.weapon_color(),true);g.play_sfx(g.spell_sound)
@@ -625,7 +639,7 @@ func heal():
 	combat_fx(g.player.position,Color("#6eff9a"),true);g.chime();g.save_game()
 
 func spawn_wave_enemy():
-	var cap:int=12 if g.quality>=2 else 8
+	var cap:int=(15 if g.quality>=2 else 10) if dungeon.active else (12 if g.quality>=2 else 8)
 	if creatures.size()>=cap:return
 	for j in range(12):
 		var angle:float=fight_rng.randf()*TAU
@@ -675,6 +689,8 @@ func drag(previous:Vector2,current:Vector2):
 	else:pan(previous,current)
 
 func tap(pos:Vector2):
+	if dungeon.active and pos.distance_to(g.camera.unproject_position(dungeon.exit_portal.position+Vector3(0,1.3,0)))<58:
+		dungeon.descend();return
 	if pos.distance_to(g.camera.unproject_position(portal.position+Vector3(0,1.4,0)))<58:
 		go_home();return
 	var closest=999.0;var chosen=-1;var kind=""
@@ -759,6 +775,7 @@ func attack_creature(i:int,powered:bool=false):
 	var critical:bool=powered or fight_rng.randf()<g.crit_chance+.08
 	if critical:dmg*=2
 	if powered:dmg=int(dmg*1.6)
+	if dungeon.active:dmg=dungeon.on_hit(c,dmg,powered)
 	c.hp-=dmg;c.flash=.20
 	refresh_hp(c)
 	var col:Color=g.weapon_color() if not critical else Color("#fff08a")
@@ -781,7 +798,12 @@ func attack_creature(i:int,powered:bool=false):
 		coin_fx(c.node.position,reward)
 		g.hp=minf(100,g.hp+(16 if c.boss else 6))
 		g.stamina=minf(100,g.stamina+7)
-		if c.boss:
+		if dungeon.active:
+			dungeon.on_kill(c)
+			if c.affix==4:
+				combat_fx(c.node.position,Color("#ff652e"),true)
+				if g.player.position.distance_to(c.node.position)<2.5 and g.hp>12:dungeon.damage_player(8)
+		elif c.boss:
 			boss_done[str(region)+":"+str(g.village_day)]=true
 			supplies.relic+=3;g.crystals+=4
 			if region<5 and not discovered.has(region+1):discovered.append(region+1)
@@ -820,6 +842,9 @@ func tick(delta:float):
 	g.env.ambient_light_energy=.47+daylight*.3
 	g.env.fog_enabled=g.quality>=2
 	g.env.fog_density=.008 if region in [1,2,5] else .003
+	if dungeon.active:
+		g.sun.light_energy=.28;g.moon.light_energy=.25;g.env.ambient_light_energy=.44
+		g.env.background_color=Color("#151323");g.env.fog_density=.012
 	for f in river_fx:
 		f[0].position=f[1]+Vector3(sin(world_time*3+f[2])*.35,absf(sin(world_time*4+f[2]))*.2,cos(world_time*2+f[2])*.28)
 	for j in range(effects.size()-1,-1,-1):
@@ -829,6 +854,9 @@ func tick(delta:float):
 	dodge_timer=maxf(0,dodge_timer-delta);invincible=maxf(0,invincible-delta)
 	burst_timer=maxf(0,burst_timer-delta);heal_timer=maxf(0,heal_timer-delta);hit_lock=maxf(0,hit_lock-delta)
 	g.shake_time=maxf(0,g.shake_time-delta)
+	if dungeon.active:
+		dungeon.tick(delta)
+		if not active():return
 	spawn_timer-=delta
 	if spawn_timer<=0:
 		spawn_timer=maxf(2.8,6.0-wave*.25);spawn_wave_enemy()
@@ -843,8 +871,10 @@ func tick(delta:float):
 			if c.windup==0:
 				c.tele.hide();c.hit=2.1 if c.boss else 2.7
 				combat_fx(c.node.position,Color("#ff493a"),c.boss)
-				if dist<reach+.6 and invincible<=0 and hit_lock<=0:
+				if dist<reach+.6 and invincible<=0 and hit_lock<=0 and (not dungeon.active or dungeon.line_clear(c.node.position,g.player.position)):
 					var damage:int=mini(19,5+region+wave+(5 if c.boss else 0))
+					if dungeon.active:damage+=mini(8,int(dungeon.floor_no/2))
+					if c.affix==3:c.hp=mini(c.max,c.hp+damage*2);refresh_hp(c)
 					g.hp=maxf(0,g.hp-damage);hit_lock=.85;g.shake_time=.14
 					g.set_mood("surprise",.7);g.play_sfx(g.enemy_sound)
 					var label=g.combat_text(root,g.player.position+Vector3(0,2.5,0),"-%d HP"%damage,Color("#ff6878"))
@@ -852,23 +882,26 @@ func tick(delta:float):
 					if g.hp<=0:
 						g.hp=50;g.coins=maxi(0,g.coins-10);go_home();g.say("Pingsan di petualangan, kembali ke kebun.");return
 			continue
-		if dist<9.5 and engaged<3:
+		if dist<9.5 and engaged<(5 if dungeon.active else 3):
 			engaged+=1
 			if dist>reach:
 				var goal=Vector3(g.player.position.x,c.node.position.y,g.player.position.z)
+				if dungeon.active and not dungeon.line_clear(c.node.position,goal):
+					var route=nav.get_id_path(safe_cell(c.node.position.x,c.node.position.z),safe_cell(goal.x,goal.z))
+					if route.size()>1:goal=ground(route[1].x,route[1].y)
 				var next_pos:Vector3=c.node.position.move_toward(goal,delta*c.speed)
 				if not is_water(next_pos.x,next_pos.z) or bridge_at(next_pos.z):
 					c.model.rotation.y=lerp_angle(c.model.rotation.y,atan2(goal.x-c.node.position.x,goal.z-c.node.position.z),1.0-exp(-delta*6))
 					c.node.position=ground(next_pos.x,next_pos.z)
 					c.model.position.y=absf(sin(world_time*7+c.id))*.13
-			elif c.hit<=0 and g.player.position.distance_to(portal.position)>4:
+			elif c.hit<=0 and g.player.position.distance_to(portal.position)>4 and (not dungeon.active or dungeon.line_clear(c.node.position,g.player.position)):
 				c.windup=.8 if c.boss else .62
 				c.tele.show()
 	if g.moving:
 		var follow=destination
 		if task=="fight" and index>=0 and index<creatures.size():
 			var c=creatures[index]
-			if g.player.position.distance_to(c.node.position)<=float(g.WEAPON_RANGE[g.weapon_index])+c.size*.40:
+			if g.player.position.distance_to(c.node.position)<=float(g.WEAPON_RANGE[g.weapon_index])+c.size*.40 and (not dungeon.active or dungeon.line_clear(c.node.position,g.player.position)):
 				g.body.rotation.y=lerp_angle(g.body.rotation.y,atan2(c.node.position.x-g.player.position.x,c.node.position.z-g.player.position.z),1.0-exp(-delta*14.0))
 				if g.attack_cooldown<=0:attack_creature(index)
 				path.clear()
@@ -899,13 +932,13 @@ func tick(delta:float):
 	g.save_clock+=delta
 	if g.save_clock>=12:g.save_clock=0;g.save_game()
 	g.update_hud()
-	g.objective.text=REGION_NAMES[region]+" • Gelombang %d | Kalah %d | Musuh %d"%[wave,expedition_kills,creatures.size()]
+	g.objective.text=dungeon.label() if dungeon.active else REGION_NAMES[region]+" • Gelombang %d | Kalah %d | Musuh %d"%[wave,expedition_kills,creatures.size()]
 	combat_status.text="HP %d • Wave %d\n✦ %.0fs  ➜ %.0fs  ♥ %.0fs"%[g.hp,wave,burst_timer,dodge_timer,heal_timer]
 
 func update_map():
 	if not active():return
 	var cell=Vector2i(roundi(g.player.position.x/8.0),roundi(g.player.position.z/8.0))
-	var key=str(region)
+	var key="dungeon" if dungeon.active else str(region)
 	var cells=seen.get(key,[])
 	for a in range(-1,2):
 		for b in range(-1,2):
@@ -918,12 +951,16 @@ func update_map():
 			var wx=x-32;var wz=z-32
 			var ck=str(roundi(wx/8.0))+":"+str(roundi(wz/8.0))
 			var c=Color("#152334")
-			if cells.has(ck):
+			if dungeon.active:
+				c=Color("#59647b") if dungeon.walkable(wx,wz) else Color("#171626")
+			elif cells.has(ck):
 				c=surface_color(wx,wz,height_at(wx,wz))
 				if is_water(wx,wz):c=Color("#4ab1d6")
 				if is_water(wx,wz) and bridge_at(wz):c=Color("#e6ae6a")
 			im.set_pixel(x,z,c)
-	for p in [Vector2i(7,57)]:
+	var portals=[Vector2i(7,57)]
+	if dungeon.active:portals=[Vector2i(roundi(portal.position.x)+32,roundi(portal.position.z)+32),Vector2i(roundi(dungeon.exit_portal.position.x)+32,roundi(dungeon.exit_portal.position.z)+32)]
+	for p in portals:
 		im.fill_rect(Rect2i(p-Vector2i(1,1),Vector2i(3,3)),Color("#e5a2ff"))
 	for r in resources:
 		var p=Vector2i(roundi(r.node.position.x)+32,roundi(r.node.position.z)+32)
@@ -936,7 +973,7 @@ func update_map():
 	im.fill_rect(Rect2i(player_cell-Vector2i(1,1),Vector2i(3,3)),Color.WHITE)
 	if mini_tex==null:mini_tex=ImageTexture.create_from_image(im);mini.texture=mini_tex
 	else:mini_tex.update(im)
-	mini_label.text="● Kamu  ◆ Portal\nJelajah %d%%"%mini(100,int(cells.size()*100.0/81))
+	mini_label.text=dungeon.label() if dungeon.active else "● Kamu  ◆ Portal\nJelajah %d%%"%mini(100,int(cells.size()*100.0/81))
 
 func show_pack():
 	g.open_menu("TAS PETUALANGAN")
@@ -983,6 +1020,7 @@ func select_mount(i:int):
 	if not mounts.has(i):g.say("Cari hewan liar di wilayah jelajah");return
 	mount=i;refresh_mount();g.save_game()
 func refresh_mount():
+	if dungeon.active:return
 	if is_instance_valid(mount_model):mount_model.queue_free();mount_model=null
 	if not active() or mount<0 or not mounts.has(mount):return
 	mount_model=Node3D.new();g.player.add_child(mount_model)
@@ -998,6 +1036,7 @@ func refresh_mount():
 	g.ball(mount_model,Vector3(0,.35,-.78),Vector3(.32,.32,.65),c)
 
 func explorer_ai():
+	if dungeon.active and dungeon.ready():dungeon.descend();return
 	if g.hp<32 or g.stamina<14 or adventure_timer>120:
 		if g.hp<45 and supplies.food>0 and supplies.wood>0 and adventure_timer<100:camp()
 		else:go_home()
