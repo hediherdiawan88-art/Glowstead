@@ -4,10 +4,10 @@ Original playable Android/desktop farming game with an isometric 3D world, chibi
 ## Play
 Tap a plot to plant, tap again to water, then harvest when ripe. Sell stock, unlock seeds by gaining levels, upgrade tools, storage and land. Tap a monster to attack. Rest to recover energy. The level system continues past level 100; the ten themed region names and enemy/XP difficulty scale with progress. This first version uses a shared world layout, not 100 hand-built maps.
 
-Secret menu: Settings → tap Version 1.2.0 seven times → AI Autopilot. Choose strategy. The AI scores available jobs, handles watering, harvest, sales, resting, and upgrades.
+Secret menu: Settings → tap Version 1.3.0 seven times → AI Autopilot. Choose strategy. The AI scores available jobs, handles watering, harvest, sales, resting, and upgrades.
 
 ## Build
-Godot 4.8 stable. Run `python3 get_assets.py` first to fetch the CC0 player GLB and generate original audio. Then import project, run main scene or export Android debug preset (Android SDK and debug keystore required).
+Godot 4.8 stable. Run `python3 get_assets.py` first to fetch the CC0 hero GLBs and generate original audio and character portraits. Then import project, run main scene or export Android debug preset (Android SDK and debug keystore required).
 The renderer is Godot Mobile (Vulkan); graphics quality, MSAA, bloom, particle amount and FPS presets can be changed in Settings.
 
 ## Assets
@@ -26,3 +26,6 @@ Pinch two fingers apart/together, use + or −, or scroll the mouse wheel. Tap t
 - Photo mode, animated ripples, crop wind, rain, lightning, and up to one hour of offline crop growth. AI handles loot, health, animal care and skills.
 - This APK uses the same Android package and private local debug signing key as the playable v1.1 Zoom build, so the local build can update v1.1 without uninstalling. CI uses an independent debug key.
 - Models for animals, monsters and crates are original procedural low-poly 3D geometry; the chibi player remains KayKit CC0.
+
+## Enchanted Kingdom (v1.3.0)
+Six heroes (five KayKit CC0 models and original Luna), animated expression portraits, six equipped weapons with upgrades and elements, nine roaming animals, Moonlight Pond fishing with a timing challenge and 30 collectible fish, rod upgrades and two estate expansions increasing the total from 30 to 54 plots. AI can fish. Legacy save migration preserves original plot order and existing progress; saves use temporary files and a backup. Run the smoke test after importing assets. The local APK retains the v1.2 package and signing key; generic CI builds do not share this private key.

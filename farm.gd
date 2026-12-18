@@ -6,6 +6,44 @@ const VALUE = [13, 25, 49, 85, 145]
 const GROW = [9.0, 14.0, 19.0, 25.0, 32.0]
 const BIOMES = ["Green Valley","Golden Meadow","Whispering Forest","Crystal Lake","Frozen Highlands","Crimson Desert","Mystic Swamp","Enchanted Village","Celestial Garden","Eternal Farm"]
 const COLORS = [Color("#ffb647"),Color("#d98bff"),Color("#5ae9ff"),Color("#ff6ca0"),Color("#c6ff92")]
+const CHAR_NAMES=["Celeste","Kael","Arlo","Finn","Aurora","Luna"]
+const CHAR_ROLES=["Penyihir","Ksatria","Petualang","Pemburu","Penjelajah","Petani"]
+const CHAR_ASSETS=["player","knight","barbarian","rogue","hooded",""]
+const WEAPONS=["Pedang","Kapak","Tongkat Sihir","Busur","Palu","Belati"]
+const WEAPON_DAMAGE=[16,22,13,12,27,10]
+const WEAPON_RANGE=[1.35,1.5,3.9,4.8,1.65,1.15]
+const WEAPON_SPEED=[.63,.85,.8,.72,1.05,.36]
+const ELEMENTS=["Normal","Api","Es","Petir","Racun"]
+const FISH_NAMES=["Sunfish","Silver Minnow","Pink Koi","River Perch","Golden Carp","Blue Tang","Pearl Guppy","Amber Trout","Coral Bream","Rain Bass","Jade Catfish","Moon Koi","Cloud Eel","Frost Salmon","Ruby Betta","Firefin","Mint Angelfish","Shadow Pike","Crystal Chub","Lotus Carp","Thunderfin","Starlight Koi","Aurora Trout","Dream Eel","Glitter Ray","Prism Bass","Ghostfish","Dragon Koi","Astral Carp","Celestial Leviathan"]
+var hero_index=0
+var weapon_index=0
+var weapon_levels: Array=[1,1,1,1,1,1]
+var weapon_element=0
+var weapon_node: Node3D
+var weapon_mount: Node3D
+var hero_model: Node3D
+var face_eyes: Array=[]
+var face_mouth: MeshInstance3D
+var portrait: TextureRect
+var mood_label: Label
+var mood="normal"
+var mood_time=0.0
+var blink_clock=0.0
+var last_portrait=""
+var estate=0
+var expansion_nodes: Array=[]
+var rod_level=1
+var fish_collection: Dictionary={}
+var fishing_state=0
+var fishing_timer=0.0
+var fishing_wait=0.0
+var bobber: Node3D
+var fish_panel: PanelContainer
+var fish_prompt: Label
+var fish_button: Button
+var fish_meter: ProgressBar
+var pond_fish: Array=[]
+var wild_animals: Array=[]
 var plots: Array = []
 var enemies: Array = []
 var particles: Array = []
@@ -225,8 +263,8 @@ func pan_camera(previous: Vector2, current: Vector2):
 		free_focus=camera_focus
 		camera_free=true
 	var shift=ground_at(previous)-ground_at(current)
-	free_focus.x=clampf(free_focus.x+shift.x,-13,13)
-	free_focus.z=clampf(free_focus.z+shift.z,-12,12)
+	free_focus.x=clampf(free_focus.x+shift.x,-24 if estate>=1 else -13,13)
+	free_focus.z=clampf(free_focus.z+shift.z,-24 if estate>=2 else -12,12)
 
 func follow_player():
 	camera_free=false
@@ -237,7 +275,7 @@ func drag_motion(previous: Vector2,current: Vector2):
 		var shift=ground_at(current)-ground_at(previous)
 		if shift.length()>.01:
 			var dest=player.position+shift.normalized()*2.0
-			order("walk",-1,Vector3(clampf(dest.x,-10,10),0,clampf(dest.z,-9,9)))
+			order("walk",-1,clamp_world(dest))
 	else: pan_camera(previous,current)
 
 func toggle_drag():
@@ -316,9 +354,7 @@ func make_world():
 			light(self,Vector3(x,1.3,z),Color("#ffad5b"),2.0,5.5)
 	house(Vector3(-5,0,7.1),false)
 	house(Vector3(5,0,7.1),true)
-	box(self,Vector3(9.3,-0.01,-1),Vector3(2.3,.15,7),Color("#226e9b"),.45)
-	for i in range(9):
-		water_ripples.append(box(self,Vector3(9.3,.09,-4+i*.74),Vector3(1.75,.015,.04),Color("#a4e7ef"),.7))
+	make_pond()
 	for r in range(5):
 		for c in range(6):
 			var x = (c-2.5)*2.05
@@ -333,8 +369,11 @@ func make_world():
 				box(node,Vector3(-.52+k*.52,.27,0),Vector3(.14,.08,1.3),Color("#a96e4e"))
 			var p={"node":node,"base":base,"plant":null,"seed":-1,"age":0.0,"water":false,"wet":null}
 			plots.append(p)
+	build_expansion(0,Vector3(-17,0,-1))
+	build_expansion(1,Vector3(-1,0,-17))
 	load_plots()
 	refresh_land()
+	refresh_expansion()
 	player=Node3D.new()
 	add_child(player)
 	player.position=Vector3(0,0,3.8)
@@ -376,43 +415,93 @@ func house(pos: Vector3,is_barn: bool):
 	n.add_child(label)
 
 func create_chibi():
-	# Custom stylized farmer with oversized head, overalls and wide straw hat.
-	ball(body,Vector3(0,.20,0),Vector3(.73,.06,.62),Color("#253933"))
-	ball(body,Vector3(0,.72,0),Vector3(.62,.68,.48),Color("#457d83"))
-	ball(body,Vector3(0,1.24,0),Vector3(.85,.79,.78),Color("#ffd2a5"))
-	for x in [-.16,.16]:
-		ball(body,Vector3(x,1.27,.36),Vector3(.087,.13,.065),Color("#352a3c"))
-		ball(body,Vector3(x*1.68,1.12,.31),Vector3(.12,.055,.05),Color("#e79990"))
-		ball(body,Vector3(x,.24,.08),Vector3(.29,.27,.36),Color("#744a38"))
-		ball(body,Vector3(x*2.1,.72,.02),Vector3(.23,.41,.24),Color("#ffd2a5"))
-	tube(body,Vector3(0,1.60,0),.55,.55,.10,Color("#edbb62"))
-	tube(body,Vector3(0,1.76,0),.29,.39,.25,Color("#e9a848"))
-	tube(body,Vector3(0,1.66,0),.385,.4,.08,Color("#865037"))
-	ball(body,Vector3(0,.72,.25),Vector3(.20,.24,.06),Color("#ffd07b"))
-	if ResourceLoader.exists("res://assets/player.glb"):
-		var model=load("res://assets/player.glb")
-		if model is PackedScene:
-			var custom=model.instantiate()
-			for child in body.get_children(): child.visible=false
-			body.add_child(custom)
-			custom.scale=Vector3.ONE*.82
-			custom.rotation_degrees.y=0
-			animator=custom.find_child("AnimationPlayer",true,false) as AnimationPlayer
-			if animator:
-				for anim in ["Idle","Running_A","Walking_A"]:
-					if animator.has_animation(anim): animator.get_animation(anim).loop_mode=Animation.LOOP_LINEAR
-				play_anim("Idle")
+	for child in body.get_children():
+		body.remove_child(child)
+		child.queue_free()
+	animator=null
+	weapon_node=null
+	weapon_mount=null
+	face_eyes.clear()
+	face_mouth=null
+	if hero_index<5:
+		var path="res://assets/"+CHAR_ASSETS[hero_index]+".glb"
+		if ResourceLoader.exists(path):
+			var model=load(path)
+			if model is PackedScene:
+				hero_model=model.instantiate()
+				body.add_child(hero_model)
+				hero_model.scale=Vector3.ONE*.82
+				animator=hero_model.find_child("AnimationPlayer",true,false) as AnimationPlayer
+				if animator:
+					for anim in ["Idle","Running_A","Walking_A"]:
+						if animator.has_animation(anim): animator.get_animation(anim).loop_mode=Animation.LOOP_LINEAR
+					play_anim("Idle")
+				var skeleton=find_skeleton(hero_model)
+				if skeleton:
+					var attach=BoneAttachment3D.new()
+					skeleton.add_child(attach)
+					attach.bone_name="hand.r" if skeleton.find_bone("hand.r")>=0 else "handslot.r"
+					weapon_mount=attach
+				hide_equipment(hero_model)
+	else:
+		# Original chibi Luna: soft rounded proportions, eyes, blush and flower hair clip.
+		hero_model=Node3D.new()
+		body.add_child(hero_model)
+		var skin=Color("#ffd4b8")
+		var hair=Color("#9d604a")
+		var cloth=Color("#74b399")
+		ball(hero_model,Vector3(0,.72,0),Vector3(.63,.69,.48),cloth)
+		tube(hero_model,Vector3(0,.42,0),.24,.42,.35,Color("#6c977e"))
+		ball(hero_model,Vector3(0,1.28,-.02),Vector3(.91,.86,.85),hair)
+		ball(hero_model,Vector3(0,1.23,.10),Vector3(.79,.69,.69),skin)
+		for x in [-.16,.16]:
+			face_eyes.append(ball(hero_model,Vector3(x,1.27,.413),Vector3(.115,.152,.045),Color("#493543")))
+			ball(hero_model,Vector3(x-.024,1.30,.439),Vector3(.039,.047,.018),Color.WHITE,.12)
+			ball(hero_model,Vector3(x*1.65,1.13,.36),Vector3(.13,.055,.035),Color("#f69a9e"))
+			ball(hero_model,Vector3(x,.20,.08),Vector3(.29,.22,.36),Color("#8f6247"))
+			ball(hero_model,Vector3(x*2.1,.68,.05),Vector3(.22,.41,.23),skin)
+			ball(hero_model,Vector3(x*2.4,1.04,-.17),Vector3(.35,.75,.40),hair)
+		face_mouth=ball(hero_model,Vector3(0,1.13,.442),Vector3(.11,.034,.018),Color("#b96576"))
+		for i in range(5):
+			var a=i*TAU/5
+			ball(hero_model,Vector3(.30+cos(a)*.08,1.57+sin(a)*.08,.26),Vector3(.13,.13,.08),Color("#ffb6c9"),.3)
+		ball(hero_model,Vector3(.30,1.57,.32),Vector3(.085,.085,.06),Color("#ffdf86"),.5)
+	if not is_instance_valid(weapon_mount):
+		weapon_mount=Node3D.new()
+		body.add_child(weapon_mount)
+		weapon_mount.position=Vector3(.43,.73,.25)
+	make_weapon()
+
+func find_skeleton(n: Node) -> Skeleton3D:
+	if n is Skeleton3D:return n
+	for c in n.get_children():
+		var found=find_skeleton(c)
+		if found:return found
+	return null
+
+func hide_equipment(n: Node):
+	var low=str(n.name).to_lower()
+	for word in ["wand","staff","spellbook","sword","shield","axe","dagger","crossbow","hammer"]:
+		if word in low and n is MeshInstance3D:n.visible=false
+	for c in n.get_children():hide_equipment(c)
+
+func choose_hero(i: int):
+	hero_index=clampi(i,0,5)
+	create_chibi()
+	set_mood("happy",2)
+	save_game()
+	say(CHAR_NAMES[hero_index]+" siap bertualang!")
 
 func play_anim(name: String):
 	if is_instance_valid(animator) and animator.has_animation(name) and animator.current_animation!=name:
 		animator.play(name,0.15)
 
 func setup_navigation():
-	pathfinder.region=Rect2i(-10,-9,21,19)
+	pathfinder.region=Rect2i(-23,-23,35,33)
 	pathfinder.diagonal_mode=AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
 	pathfinder.update()
-	for x in range(-10,11):
-		for z in range(-9,10):
+	for x in range(-23,12):
+		for z in range(-23,10):
 			if (z>=6 and abs(abs(x)-5)<=2) or (x>=9 and z>=-4 and z<=2):
 				pathfinder.set_point_solid(Vector2i(x,z))
 
@@ -421,7 +510,7 @@ func refresh_land():
 		plots[i].base.material_override=mat(Color("#774b3b") if allowed(i) else Color("#485b51"))
 
 func allowed(i: int) -> bool:
-	return i < min(30,12+(land-1)*6)
+	return i < min(30,12+(land-1)*6) if i<30 else i < 30+estate*12
 
 func plant_visual(i: int):
 	var p=plots[i]
@@ -460,8 +549,19 @@ func make_ui():
 	header.custom_minimum_size=Vector2(670,74)
 	header.add_theme_stylebox_override("panel",style(Color("#172c36e8")))
 	root.add_child(header)
+	var headrow=HBoxContainer.new()
+	header.add_child(headrow)
+	portrait=TextureRect.new()
+	portrait.custom_minimum_size=Vector2(84,84)
+	portrait.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+	portrait.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	headrow.add_child(portrait)
 	var v=VBoxContainer.new()
-	header.add_child(v)
+	headrow.add_child(v)
+	mood_label=Label.new()
+	mood_label.add_theme_font_size_override("font_size",16)
+	mood_label.modulate=Color("#ffd5a6")
+	v.add_child(mood_label)
 	hud=Label.new()
 	hud.add_theme_font_size_override("font_size",24)
 	v.add_child(hud)
@@ -469,7 +569,7 @@ func make_ui():
 	objective.modulate=Color("#bfe6b9")
 	v.add_child(objective)
 	status=Label.new()
-	status.position=Vector2(24,100)
+	status.position=Vector2(24,128)
 	status.add_theme_font_size_override("font_size",19)
 	status.modulate=Color("#fff1c4")
 	root.add_child(status)
@@ -519,6 +619,9 @@ func make_ui():
 	right.add_child(drag_button)
 	button(right,"IKUTI CHIBI",follow_player)
 	button(right,"AKTIVITAS",show_activities)
+	button(right,"KARAKTER",show_characters)
+	button(right,"BENGKEL",show_weapons)
+	button(right,"EKSPANSI",show_expansions)
 	var footer=PanelContainer.new()
 	footer.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
 	footer.offset_left=20
@@ -550,7 +653,7 @@ func make_ui():
 	root.add_child(panel)
 	photo_button=Button.new()
 	photo_button.text="Foto"
-	photo_button.position=Vector2(20,145)
+	photo_button.position=Vector2(20,162)
 	photo_button.custom_minimum_size=Vector2(90,40)
 	photo_button.add_theme_stylebox_override("normal",style(Color("#315e5b")))
 	photo_button.pressed.connect(toggle_photo)
@@ -558,6 +661,7 @@ func make_ui():
 	menu=VBoxContainer.new()
 	panel.add_child(menu)
 	panel.hide()
+	make_fishing_ui(root)
 	music=AudioStreamPlayer.new()
 	add_child(music)
 	music.stream=load("res://assets/music.wav")
@@ -626,7 +730,7 @@ func show_settings():
 	button(menu,"Intensitas glow: %.1f"%bloom_intensity,func(): bloom_intensity=1.0 if bloom_intensity>=2.5 else bloom_intensity+.5; update_quality(); show_settings())
 	button(menu,"Musik: "+("ON" if music_on else "OFF"),toggle_music)
 	button(menu,"Efek suara: "+("ON" if sfx_on else "OFF"),func(): sfx_on=not sfx_on; show_settings())
-	button(menu,"Versi 1.2.0",tap_version)
+	button(menu,"Versi 1.3.0",tap_version)
 	if unlocked:
 		button(menu,"AI Autopilot: "+("ON" if ai else "OFF"),func(): ai=not ai; show_settings())
 		button(menu,"Strategi AI: "+["Seimbang","Profit","Panen","Guardian","Progress"][ai_mode],func(): ai_mode=(ai_mode+1)%5; show_settings())
@@ -681,6 +785,11 @@ func update_quality():
 
 func say(s: String):
 	if is_instance_valid(status): status.text=s
+	var low=s.to_lower()
+	if "dikalahkan" in low or "panen " in low or "berhasil" in low or "tertangkap" in low or "menetas" in low:set_mood("happy",2.1)
+	elif "peti" in low or "meteor" in low:set_mood("surprise",1.7)
+	elif "pingsan" in low or "merusak" in low:set_mood("sad",2.7)
+	elif "energi habis" in low:set_mood("tired",2)
 
 func next_seed():
 	selected=(selected+1)%min(5,1+int((level-1)/3))
@@ -721,6 +830,7 @@ func chime():
 	if sfx_on and is_instance_valid(sound):sound.play()
 
 func update_hud():
+	update_portrait(0.0)
 	if not is_instance_valid(hud):return
 	hud.text="GLOWSTEAD   •   Lv.%d   |   %d koin   |   Energi %d%%  |  HP %d"%[level,coins,int(stamina),int(hp)]
 	objective.text="%s  •  XP %d/%d   •   Lumbung %d/%d   •   %s"%[biome(),xp,goal(),count_stock(),barn*12,"AI AKTIF" if ai else ("Malam" if sun.light_energy<.8 else "Siang")]
@@ -814,7 +924,7 @@ func world_tap(pos: Vector2):
 	if is_instance_valid(merchant) and hit.distance_to(merchant.position)<1.3:
 		show_merchant()
 		return
-	if hit.x>8.2 and hit.x<10.7 and hit.z>-4.5 and hit.z<2.5:
+	if hit.x>7.9 and hit.x<11.3 and hit.z>-4.8 and hit.z<2.8:
 		order("fish",-1,Vector3(8,0,hit.z))
 		return
 	for i in range(enemies.size()):
@@ -826,14 +936,16 @@ func world_tap(pos: Vector2):
 	best=1.1
 	id=-1
 	for i in range(plots.size()):
+		if i>=30 and not allowed(i):continue
 		var d=hit.distance_to(plots[i].node.position)
 		if d<best:best=d;id=i
 	if id>=0:
 		if not allowed(id):say("Upgrade lahan untuk membuka petak ini");return
 		order("plot",id,plots[id].node.position)
-	else:order("walk",-1,Vector3(clamp(hit.x,-10,10),0,clamp(hit.z,-9,9)))
+	else:order("walk",-1,clamp_world(hit))
 
 func order(kind: String,i: int,p: Vector3):
+	if fishing_state>0:cancel_fishing()
 	action=kind
 	target=i
 	destination=p
@@ -847,7 +959,7 @@ func order(kind: String,i: int,p: Vector3):
 	play_anim("Running_A")
 
 func do_action():
-	play_anim("Interact" if action=="plot" else "1H_Melee_Attack_Chop" if action=="enemy" else "Idle")
+	play_anim("Interact" if action=="plot" else "Idle")
 	if action=="plot" and target>=0 and target<plots.size():
 		var p=plots[target]
 		if stamina<3:say("Energi habis. Istirahat dulu.");return
@@ -872,7 +984,7 @@ func do_action():
 		return
 	elif action=="crate" and target>=0 and target<crates.size():open_crate(target)
 	elif action=="animal" and target>=0 and target<animals.size():care_animal(target)
-	elif action=="fish":fish_now()
+	elif action=="fish":start_fishing()
 	action=""
 
 func make_label(parent: Node3D,txt: String,pos: Vector3,col: Color=Color.WHITE,size: int=32) -> Label3D:
@@ -951,18 +1063,22 @@ func floating_damage(pos: Vector3,txt: String,col: Color):
 func strike(id: int,pet: bool=false):
 	if id<0 or id>=enemies.size():return
 	var e=enemies[id]
-	var critical=not pet and rng.randf()<crit_chance
-	var dmg=5+combat_skill*2 if pet else (10+tool_grade*5+combat_skill*3)*(2 if critical else 1)
+	var critical=not pet and rng.randf()<crit_chance+(weapon_levels[weapon_index]-1)*.012
+	var dmg=5+combat_skill*2 if pet else (WEAPON_DAMAGE[weapon_index]+weapon_levels[weapon_index]*5+combat_skill*3)*(2 if critical else 1)
+	if not pet and weapon_element>0:dmg+=4+weapon_levels[weapon_index]
+	if not pet and weapon_element==2:e.speed=maxf(.25,e.speed*.72)
 	e.hp-=dmg
 	refresh_enemy(e)
 	floating_damage(e.node.position+Vector3(0,1.6,0),("%d CRIT!" if critical else "%d")%dmg,Color("#ffe169") if critical else Color("#ffffff"))
 	flash(e.node.position+Vector3(0,.55,0),Color("#ffdc8a"),12 if critical else 6)
 	if pet: flash(e.node.position+Vector3(0,.5,0),Color("#9cffab"),5)
 	if not pet:
-		attack_cooldown=.65
+		attack_cooldown=WEAPON_SPEED[weapon_index]
 		shake_time=.17 if critical and quality>1 else .06
 		make_slash(e.node.position)
-		play_anim("1H_Melee_Attack_Chop")
+		set_mood("focus",.85)
+		play_anim("1H_Ranged_Shoot" if weapon_index==3 else ("Spellcast_Shoot" if weapon_index==2 else "1H_Melee_Attack_Chop"))
+		if weapon_index==2 or weapon_index==3:launch_projectile(e.node.position)
 		play_sfx(attack_sound)
 		stamina=maxf(0,stamina-1)
 	if e.hp<=0:
@@ -995,7 +1111,7 @@ func make_slash(pos: Vector3):
 	arc.position=pos+Vector3(0,.6,0)
 	for i in range(9):
 		var a=-1.35+i*.31
-		ball(arc,Vector3(cos(a)*.9,sin(a)*.18,sin(a)*.9),Vector3(.30,.07,.15)*float(i+4)/8.0,Color("#fff09c"),3.3)
+		ball(arc,Vector3(cos(a)*.9,sin(a)*.18,sin(a)*.9),Vector3(.30,.07,.15)*float(i+4)/8.0,weapon_color(),3.3)
 	effects.append({"node":arc,"life":.22,"vel":Vector3(0,.9,0)})
 
 func spawn_crate(pos: Vector3=Vector3(99,0,99),forced: int=-1):
@@ -1057,6 +1173,12 @@ func ai_decide():
 			order("animal",i,animals[i].node.position)
 			return
 	if ai_mode==4 and coins>tool_grade*65+20 and tool_grade<5:upgrade("tool");return
+	if weapon_levels[weapon_index]<6 and coins>weapon_price()+80 and (ai_mode==3 or ai_mode==4):
+		upgrade_weapon();return
+	if estate<2 and land>=4 and coins>estate_price()+120 and ai_mode==4:
+		buy_estate();return
+	if ai_mode==1 and fish<level*2 and rng.randf()<.035:
+		order("fish",-1,Vector3(8,0,-1));return
 	if land<4 and coins>land*110+60 and level>=land*3:upgrade("land");return
 	var best=-1
 	var best_score=-10000.0
@@ -1080,8 +1202,13 @@ func ai_decide():
 
 func _process(delta):
 	update_zoom_camera(delta)
-	if pause_game:return
+	if pause_game:
+		update_portrait(delta)
+		return
 	clock+=delta
+	update_portrait(delta)
+	update_fishing(delta)
+	update_pond(delta)
 	attack_cooldown=maxf(0,attack_cooldown-delta)
 	shake_time=maxf(0,shake_time-delta)
 	lightning_time=maxf(0,lightning_time-delta)
@@ -1134,10 +1261,12 @@ func _process(delta):
 		a.ready=minf(12,a.ready+delta*.45)
 		if a.timer<=0:
 			a.timer=rng.randf_range(3,7)
-			a.goal=a.home+Vector3(rng.randf_range(-1,1),0,rng.randf_range(-1,1))
+			if sun.light_energy<.65:a.goal=a.home
+			elif rng.randf()<.65:a.goal=Vector3(rng.randf_range(-20 if estate>=1 else -10,7),0,rng.randf_range(-20 if estate>=2 else -6,4))
+			else:a.goal=a.home+Vector3(rng.randf_range(-2,2),0,rng.randf_range(-1,1))
 		var diff: Vector3=a.goal-a.node.position
 		if diff.length()>.08:
-			a.node.position=a.node.position.move_toward(a.goal,delta*.45)
+			a.node.position=a.node.position.move_toward(a.goal,delta*(.8 if int(a.kind)>=5 else .55))
 			a.model.rotation.y=atan2(diff.x,diff.z)
 			a.model.position.y=abs(sin(clock*8))*.05
 	if is_instance_valid(dragon):
@@ -1185,6 +1314,7 @@ func _process(delta):
 		if n.position.distance_to(player.position)<1.3 and e.attack<=0:
 			e.attack=2.0
 			hp=maxf(0,hp-(4+level*.12))
+			set_mood("surprise",1.2)
 			floating_damage(player.position+Vector3(0,1.6,0),"−HP",Color("#ff8b89"))
 			if hp<=0:
 				hp=100
@@ -1209,7 +1339,7 @@ func _process(delta):
 			if next.distance_to(player.position)<.35: waypoints.pop_front()
 			else: flat=next
 		var diff=flat-player.position
-		if diff.length()<(1.25 if action=="enemy" else .56) and (waypoints.is_empty() or action=="enemy"):
+		if diff.length()<(float(WEAPON_RANGE[weapon_index]) if action=="enemy" else .56) and (waypoints.is_empty() or action=="enemy"):
 			moving=false;body.position.y=0;do_action()
 		else:
 			player.position=player.position.move_toward(flat,delta*(3.6+tool_grade*.17))
@@ -1218,7 +1348,7 @@ func _process(delta):
 	else:
 		if not is_instance_valid(animator) or not animator.is_playing(): play_anim("Idle")
 		body.position.y=sin(clock*2)*.025
-		if ai:ai_decide()
+		if ai and fishing_state==0:ai_decide()
 	save_clock+=delta
 	if save_clock>12:save_clock=0;save_game()
 	update_hud()
@@ -1226,14 +1356,24 @@ func _process(delta):
 func save_game():
 	var a=[]
 	for p in plots:a.append([p.seed,p.age,p.water])
-	var f=FileAccess.open(storage,FileAccess.WRITE)
-	if f:f.store_string(JSON.stringify({"coins":coins,"level":level,"xp":xp,"harvests":harvests,"tool":tool_grade,"barn":barn,"land":land,"inventory":inventory,"quality":quality,"ai":ai,"unlocked":unlocked,"mode":ai_mode,"bloom":bloom_on,"intensity":bloom_intensity,"music":music_on,"sfx":sfx_on,"auto_sell":auto_sell,"zoom":zoom_factor,"hp":hp,"kills":kills,"crystals":crystals,"fertilizer":fertilizer,"dragon":dragon_owned,"fish":fish,"products":farm_products,"skill_points":skill_points,"combat_skill":combat_skill,"farm_skill":farm_skill,"decorated":decorated,"last_saved":Time.get_unix_time_from_system(),"plots":a}))
+	var f=FileAccess.open(storage+".tmp",FileAccess.WRITE)
+	if not f:return
+	f.store_string(JSON.stringify({"coins":coins,"level":level,"xp":xp,"harvests":harvests,"tool":tool_grade,"barn":barn,"land":land,"inventory":inventory,"quality":quality,"ai":ai,"unlocked":unlocked,"mode":ai_mode,"bloom":bloom_on,"intensity":bloom_intensity,"music":music_on,"sfx":sfx_on,"auto_sell":auto_sell,"zoom":zoom_factor,"hp":hp,"kills":kills,"crystals":crystals,"fertilizer":fertilizer,"dragon":dragon_owned,"fish":fish,"products":farm_products,"skill_points":skill_points,"combat_skill":combat_skill,"farm_skill":farm_skill,"decorated":decorated,"last_saved":Time.get_unix_time_from_system(),"hero":hero_index,"weapon":weapon_index,"weapon_levels":weapon_levels,"element":weapon_element,"estate":estate,"rod":rod_level,"fish_collection":fish_collection,"plots":a}))
+	f.flush()
+	f.close()
+	if FileAccess.file_exists(storage):
+		DirAccess.copy_absolute(ProjectSettings.globalize_path(storage),ProjectSettings.globalize_path(storage+".bak"))
+	DirAccess.rename_absolute(ProjectSettings.globalize_path(storage+".tmp"),ProjectSettings.globalize_path(storage))
 
 var saved_plots: Array=[]
 func load_game():
-	if not FileAccess.file_exists(storage):return
-	var f=FileAccess.open(storage,FileAccess.READ)
-	var d=JSON.parse_string(f.get_as_text())
+	var d=null
+	if FileAccess.file_exists(storage):
+		var f=FileAccess.open(storage,FileAccess.READ)
+		if f:d=JSON.parse_string(f.get_as_text())
+	if not d is Dictionary and FileAccess.file_exists(storage+".bak"):
+		var backup=FileAccess.open(storage+".bak",FileAccess.READ)
+		if backup:d=JSON.parse_string(backup.get_as_text())
 	if not d is Dictionary:return
 	coins=int(d.get("coins",80));level=int(d.get("level",1));xp=int(d.get("xp",0));harvests=int(d.get("harvests",0))
 	tool_grade=int(d.get("tool",1));barn=int(d.get("barn",1));land=int(d.get("land",1))
@@ -1244,6 +1384,13 @@ func load_game():
 	kills=int(d.get("kills",0));crystals=int(d.get("crystals",0));fertilizer=int(d.get("fertilizer",0));dragon_owned=d.get("dragon",false)
 	fish=int(d.get("fish",0));farm_products=int(d.get("products",0));skill_points=int(d.get("skill_points",0));combat_skill=int(d.get("combat_skill",0));farm_skill=int(d.get("farm_skill",0));decorated=d.get("decorated",false)
 	offline_seconds=clampf(Time.get_unix_time_from_system()-float(d.get("last_saved",Time.get_unix_time_from_system())),0,3600)
+	hero_index=clampi(int(d.get("hero",0)),0,5)
+	weapon_index=clampi(int(d.get("weapon",0)),0,5)
+	weapon_levels=d.get("weapon_levels",[maxi(1,tool_grade),1,1,1,1,1])
+	weapon_element=clampi(int(d.get("element",0)),0,4)
+	estate=clampi(int(d.get("estate",0)),0,2)
+	rod_level=int(d.get("rod",1))
+	fish_collection=d.get("fish_collection",{})
 	saved_plots=d.get("plots",[])
 
 func load_plots():
@@ -1254,7 +1401,7 @@ func load_plots():
 		plant_visual(i)
 
 func setup_living_farm():
-	for i in range(5):
+	for i in range(9):
 		create_animal(i)
 	if dragon_owned:create_dragon()
 	spawn_crate(Vector3(1.7,0,4.8),1)
@@ -1271,9 +1418,9 @@ func create_animal(kind: int):
 	n.position=home
 	var model=Node3D.new()
 	n.add_child(model)
-	var names=["Sapi","Ayam","Domba","Kucing","Anjing"]
-	var col=[Color("#e9e2d6"),Color("#fff0d9"),Color("#f4edec"),Color("#eaa45a"),Color("#c18b67")][kind]
-	if kind==1:
+	var names=["Sapi","Ayam","Domba","Kucing","Anjing","Anak Ayam","Bebek","Kelinci","Anak Domba"]
+	var col=[Color("#e9e2d6"),Color("#fff0d9"),Color("#f4edec"),Color("#eaa45a"),Color("#c18b67"),Color("#fbe39a"),Color("#fff2a7"),Color("#d9b4c7"),Color("#e7ddd9")][kind]
+	if kind==1 or kind==5 or kind==6:
 		ball(model,Vector3(0,.37,0),Vector3(.56,.57,.59),col)
 		ball(model,Vector3(0,.74,.13),Vector3(.38,.38,.38),col)
 		tube(model,Vector3(0,.98,.12),.07,.10,.14,Color("#e86c5e"))
@@ -1285,18 +1432,22 @@ func create_animal(kind: int):
 		for x in [-.22,.22]:
 			for z in [-.38,.18]:ball(model,Vector3(x,.16,z),Vector3(.18,.32,.19),col.darkened(.16))
 		for x in [-.19,.19]:
-			if kind==3 or kind==4:tube(model,Vector3(x,.99,.33),0,.13,.30,col.darkened(.12))
+			if kind==3 or kind==4 or kind==7:tube(model,Vector3(x,.99,.33),0,.13,.30,col.darkened(.12))
 			else:ball(model,Vector3(x*1.4,.81,.37),Vector3(.20,.24,.17),col.darkened(.1))
 		if kind==0:
 			ball(model,Vector3(0,.58,.62),Vector3(.44,.28,.22),Color("#f0b3ad"))
 			for x in [-.21,.21]:tube(model,Vector3(x,1.03,.38),0,.065,.21,Color("#c4b494"))
 			ball(model,Vector3(.32,.47,-.2),Vector3(.13,.34,.36),Color("#584b49"))
-		if kind==2:
+		if kind==2 or kind==8:
 			for x in [-.26,.26]:
 				for z in [-.36,0,.26]:ball(model,Vector3(x,.58,z),Vector3(.38,.43,.40),Color("#fff9ef"))
-		if kind>=3:ball(model,Vector3(0,.65,-.65),Vector3(.16,.60,.18),col.darkened(.10))
+		if kind>=3 and kind<=4:ball(model,Vector3(0,.65,-.65),Vector3(.16,.60,.18),col.darkened(.10))
 	for x in [-.11,.11]:ball(model,Vector3(x,.78 if kind==1 else .73,.32 if kind==1 else .60),Vector3(.065,.095,.06),Color("#38313e"))
-	make_label(n,names[kind],Vector3(0,1.23,0),Color("#fff1d1"),25)
+	if kind>=5:
+		model.scale=Vector3.ONE*.63
+		n.position=Vector3(-6+float(kind-5)*1.5,0,4.8)
+		home=n.position
+	make_label(n,names[kind],Vector3(0,1.23 if kind<5 else .85,0),Color("#fff1d1"),25)
 	animals.append({"node":n,"model":model,"kind":kind,"home":home,"goal":home,"timer":rng.randf_range(1,5),"ready":0.0,"name":names[kind]})
 
 func care_animal(id: int):
@@ -1346,7 +1497,7 @@ func show_activities():
 	button(menu,"Gunakan pupuk (%d)"%fertilizer,func(): fertilize_all(); show_activities())
 	button(menu,"Telur naga: 12 kristal",func(): hatch_dragon(); show_activities())
 	button(menu,"Dekorasi kebun: 45 koin",func(): buy_decoration(); show_activities())
-	button(menu,"Hasil ternak %d | Ikan %d"%[farm_products,fish],func(): say("Ketuk hewan atau kolam untuk berinteraksi"); close_menu())
+	button(menu,"KOLEKSI IKAN / JORAN",show_fishing_shop)
 	button(menu,"Kembali",close_menu)
 
 func buy_skill(kind: String):
@@ -1421,3 +1572,323 @@ func buy_merchant(kind: String):
 	elif kind=="kristal":crystals+=2
 	else:rest()
 	say("Pembelian berhasil")
+
+func set_mood(value: String,duration: float=1.5):
+	mood=value
+	mood_time=duration
+
+func update_portrait(delta: float):
+	mood_time=maxf(0,mood_time-delta)
+	blink_clock+=delta
+	var expression=mood if mood_time>0 else ("tired" if stamina<20 else ("sad" if hp<35 else ("focus" if fishing_state>0 else "normal")))
+	var blinking=fmod(blink_clock,4.1)>3.96
+	var shown="blink" if blinking else expression
+	var key="%d_%s"%[hero_index,shown]
+	if is_instance_valid(portrait) and key!=last_portrait:
+		last_portrait=key
+		var path="res://assets/portraits/"+key+".svg"
+		if ResourceLoader.exists(path):portrait.texture=load(path)
+		mood_label.text=CHAR_NAMES[hero_index]+" • "+({"normal":"Tenang","happy":"Bahagia","sad":"Sedih","focus":"Fokus","tired":"Lelah","surprise":"Terkejut"}.get(expression,"Tenang"))
+	if is_instance_valid(portrait):
+		portrait.self_modulate=Color.WHITE.lerp(Color("#fff4c5"),.1+.1*sin(blink_clock*3))
+	for eye in face_eyes:
+		if is_instance_valid(eye):eye.scale.y=.015 if blinking else .152
+	if is_instance_valid(face_mouth):
+		face_mouth.scale.y=.09 if expression=="surprise" else (.06 if expression=="happy" else .034)
+
+func show_characters():
+	open_menu("PILIH KARAKTER")
+	for i in range(6):
+		var b=Button.new()
+		b.text=CHAR_NAMES[i]+"  •  "+CHAR_ROLES[i]+("  ✓" if i==hero_index else "")
+		b.icon=load("res://assets/portraits/%d_normal.svg"%i)
+		b.expand_icon=true
+		b.custom_minimum_size=Vector2(400,57)
+		b.add_theme_stylebox_override("normal",style(Color("#315e5b")))
+		b.pressed.connect(func():choose_hero(i);show_characters())
+		menu.add_child(b)
+	button(menu,"Kembali",close_menu)
+
+func weapon_price()->int:return 45+weapon_levels[weapon_index]*40
+
+func upgrade_weapon():
+	if weapon_levels[weapon_index]>=15:say("Senjata sudah maksimal");return
+	var price=weapon_price()
+	if coins<price:say("Koin belum cukup");return
+	coins-=price
+	weapon_levels[weapon_index]+=1
+	make_weapon()
+	award(5)
+	say("Upgrade senjata berhasil!")
+	save_game()
+
+func equip_weapon(i: int):
+	weapon_index=clampi(i,0,5)
+	make_weapon()
+	save_game()
+
+func enchant_weapon():
+	if crystals<3:say("Butuh 3 kristal");return
+	crystals-=3
+	weapon_element=(weapon_element+1)%5
+	make_weapon()
+	say("Elemen "+ELEMENTS[weapon_element]+" aktif!")
+	save_game()
+
+func show_weapons():
+	open_menu("BENGKEL SENJATA")
+	button(menu,"Senjata: "+WEAPONS[weapon_index],func():equip_weapon((weapon_index+1)%6);show_weapons())
+	button(menu,"Lv.%d  | Damage %d  | Jarak %.1f"%[weapon_levels[weapon_index],WEAPON_DAMAGE[weapon_index]+weapon_levels[weapon_index]*5+combat_skill*3,WEAPON_RANGE[weapon_index]],func():say("Pilih senjata untuk melihat statistik"))
+	button(menu,"Upgrade: %d koin"%weapon_price(),func():upgrade_weapon();show_weapons())
+	button(menu,"Elemen "+ELEMENTS[weapon_element]+" • 3 kristal",func():enchant_weapon();show_weapons())
+	button(menu,"Kembali",close_menu)
+
+func weapon_color()->Color:
+	return [Color("#c3edff"),Color("#ff9b56"),Color("#74eaff"),Color("#cc9aff"),Color("#a6ef78")][weapon_element]
+
+func make_weapon():
+	if not is_instance_valid(weapon_mount):return
+	if is_instance_valid(weapon_node):weapon_node.queue_free()
+	weapon_node=Node3D.new()
+	weapon_mount.add_child(weapon_node)
+	weapon_node.rotation_degrees=Vector3(0,0,-18)
+	var color=weapon_color()
+	var power=.18+weapon_levels[weapon_index]*.12+(.8 if weapon_element>0 else 0)
+	if weapon_index==0 or weapon_index==5:
+		var length=.78 if weapon_index==0 else .43
+		tube(weapon_node,Vector3(0,-.09,0),.04,.045,.22,Color("#7d5742"))
+		box(weapon_node,Vector3(0,.03,0),Vector3(.28,.05,.08),Color("#eec181"),.2)
+		box(weapon_node,Vector3(0,length*.5+.04,0),Vector3(.115,length,.043),color,power)
+		tube(weapon_node,Vector3(0,length+.11,0),0,.06,.15,color,power)
+	elif weapon_index==1 or weapon_index==4:
+		tube(weapon_node,Vector3(0,.32,0),.052,.065,.9,Color("#885f43"))
+		box(weapon_node,Vector3(.13,.68,0),Vector3(.42,.33,.18),color,power)
+		if weapon_index==1:tube(weapon_node,Vector3(.40,.68,0),0,.16,.25,color,power).rotation_degrees.z=-90
+	elif weapon_index==2:
+		tube(weapon_node,Vector3(0,.44,0),.05,.06,1.2,Color("#a67a51"))
+		ball(weapon_node,Vector3(0,1.14,0),Vector3(.24,.33,.24),color,power+1)
+		for i in range(4):
+			var a=i*TAU/4
+			ball(weapon_node,Vector3(cos(a)*.20,1.12,sin(a)*.20),Vector3(.07,.16,.07),color,power)
+	else:
+		for i in range(11):
+			var a=-1.4+i*.28
+			ball(weapon_node,Vector3(cos(a)*.29,sin(a)*.65,0),Vector3(.11,.18,.08),Color("#b88c5b"))
+		tube(weapon_node,Vector3(0,0,0),.012,.012,1.21,color,power)
+
+func launch_projectile(pos: Vector3):
+	var origin=player.position+Vector3(0,1,0)
+	var projectile=ball(self,origin,Vector3(.18,.18,.18),weapon_color(),2.8)
+	var tween=create_tween()
+	tween.tween_property(projectile,"position",pos+Vector3(0,.6,0),.13)
+	tween.tween_callback(projectile.queue_free)
+
+func clamp_world(p: Vector3)->Vector3:
+	return Vector3(clampf(p.x,-22 if estate>=1 else -10,10),0,clampf(p.z,-22 if estate>=2 else -9,9))
+
+func build_expansion(id: int,center: Vector3):
+	var region=Node3D.new()
+	add_child(region)
+	region.position=center
+	expansion_nodes.append(region)
+	box(region,Vector3(0,-.7,0),Vector3(10,1.2,10),Color("#34534a"))
+	box(region,Vector3(0,-.1,0),Vector3(9.8,.25,9.8),Color("#628c65") if id==0 else Color("#527d79"))
+	box(region,Vector3(0,.05,3.7),Vector3(9.7,.11,1.2),Color("#c1a57c"))
+	for r in range(3):
+		for c in range(4):
+			var node=Node3D.new()
+			region.add_child(node)
+			node.position=Vector3((c-1.5)*2.05,0,-2.6+r*1.8)
+			var base=box(node,Vector3(0,.13,0),Vector3(1.72,.25,1.48),Color("#774b3b"))
+			for k in range(3):box(node,Vector3(-.52+k*.52,.27,0),Vector3(.14,.08,1.3),Color("#a96e4e"))
+			plots.append({"node":node,"base":base,"plant":null,"seed":-1,"age":0.0,"water":false,"wet":null})
+	# decorative lanterns and flora, physically connected to primary farm
+	for x in [-4.1,4.1]:
+		for z in [-4,4]:
+			tube(region,Vector3(x,.65,z),.08,.12,1.3,Color("#674e40"))
+			ball(region,Vector3(x,1.4,z),Vector3(.34,.40,.34),Color("#d7ffad") if id==0 else Color("#b7dfff"),2.3)
+			light(region,Vector3(x,1.4,z),Color("#bdff98") if id==0 else Color("#8ccfff"),1.4,4)
+	make_label(region,"MEADOW FARM" if id==0 else "CRYSTAL GARDEN",Vector3(0,2.2,-4),Color("#efffd1"),39)
+	# Plot positions are local to the original root; reparent while maintaining world transforms.
+	for i in range(plots.size()-12,plots.size()):
+		plots[i].node.reparent(self,true)
+
+func refresh_expansion():
+	for i in range(expansion_nodes.size()):
+		expansion_nodes[i].visible=i<estate
+	for i in range(30,plots.size()):
+		plots[i].node.visible=allowed(i)
+	refresh_land()
+
+func estate_price()->int:return 240+estate*260
+
+func buy_estate():
+	if estate>=2:say("Semua wilayah terbuka");return
+	if land<4:say("Upgrade lahan utama hingga Lv.4 dulu");return
+	if coins<estate_price():say("Koin untuk ekspansi belum cukup");return
+	coins-=estate_price()
+	estate+=1
+	refresh_expansion()
+	award(20)
+	say("Wilayah baru dibuka! +12 petak")
+	save_game()
+
+func visit_estate(id: int):
+	if id>=estate:say("Area masih terkunci");return
+	camera_free=true
+	free_focus=Vector3(-17,0,-1) if id==0 else Vector3(-1,0,-17)
+	close_menu()
+	set_zoom(1.5)
+
+func show_expansions():
+	open_menu("EKSPANSI KEBUN")
+	button(menu,"Lahan utama Lv.%d/4"%land,show_shop)
+	button(menu,"Buka wilayah %d/2 • %d koin"%[estate,estate_price()],func():buy_estate();show_expansions())
+	button(menu,"Meadow Farm "+("✓" if estate>=1 else "Terkunci"),func():visit_estate(0))
+	button(menu,"Crystal Garden "+("✓" if estate>=2 else "Terkunci"),func():visit_estate(1))
+	button(menu,"Kebun utama",func():camera_free=true;free_focus=Vector3(0,0,-.6);set_zoom(1.0);close_menu())
+	button(menu,"Kembali",close_menu)
+
+func make_pond():
+	# Shallow elliptical pond with a timber pier, reeds, lilies and visible swimming fish.
+	var center=Vector3(9.5,0,-1)
+	var shore=tube(self,center+Vector3(0,.035,0),1.0,1.0,.10,Color("#c3b18b"))
+	shore.scale=Vector3(1.8,1,3.8)
+	var pool=tube(self,center+Vector3(0,.11,0),1,1,.07,Color("#247da8"),.22)
+	pool.scale=Vector3(1.58,1,3.55)
+	for i in range(12):
+		var a=i*TAU/12
+		var pos=center+Vector3(cos(a)*1.65,.16,sin(a)*3.63)
+		ball(self,pos,Vector3(.46,.27,.42),Color("#a0bbac"))
+	for i in range(5):
+		box(self,Vector3(7.67+i*.23,.22,-1.0),Vector3(.20,.12,1.05),Color("#9c6b4c"))
+	for i in range(7):
+		var pos=center+Vector3(rng.randf_range(-1.15,1.15),.17,rng.randf_range(-2.6,2.6))
+		tube(self,pos,.22,.23,.035,Color("#78b969"))
+		if i%2==0:ball(self,pos+Vector3(0,.08,0),Vector3(.16,.10,.16),Color("#f8a3cc"),.8)
+	for i in range(9):
+		water_ripples.append(box(self,Vector3(9.4,.168,-4+i*.74),Vector3(1.4,.008,.03),Color("#a4e7ef"),.5))
+	for i in range(5):
+		var n=Node3D.new()
+		add_child(n)
+		var col=[Color("#ffb36d"),Color("#e1eefc"),Color("#f5a6ba"),Color("#6ad8e2"),Color("#ffdf7b")][i]
+		ball(n,Vector3.ZERO,Vector3(.21,.11,.40),col,.3)
+		tube(n,Vector3(0,0,-.28),0,.13,.22,col,.25).rotation_degrees.x=90
+		pond_fish.append(n)
+	make_label(self,"MOONLIGHT POND",Vector3(9.5,1.6,-4.7),Color("#c3faff"),34)
+
+func update_pond(delta: float):
+	for i in range(pond_fish.size()):
+		var a=clock*.42+i*TAU/pond_fish.size()
+		pond_fish[i].position=Vector3(9.5+cos(a)*1.07,.19,-1+sin(a)*2.65)
+		pond_fish[i].rotation.y=atan2(-sin(a)*1.07,cos(a)*2.65)
+	if is_instance_valid(bobber):bobber.position.y=.24+sin(clock*6)*.065
+
+func make_fishing_ui(root: Control):
+	fish_panel=PanelContainer.new()
+	fish_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+	fish_panel.offset_left=-170
+	fish_panel.offset_right=170
+	fish_panel.offset_top=-218
+	fish_panel.offset_bottom=-112
+	fish_panel.add_theme_stylebox_override("panel",style(Color("#193341f5")))
+	root.add_child(fish_panel)
+	var v=VBoxContainer.new()
+	fish_panel.add_child(v)
+	fish_prompt=Label.new()
+	fish_prompt.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(fish_prompt)
+	fish_meter=ProgressBar.new()
+	fish_meter.max_value=1
+	fish_meter.show_percentage=false
+	fish_meter.custom_minimum_size=Vector2(300,12)
+	v.add_child(fish_meter)
+	fish_button=Button.new()
+	fish_button.text="Tunggu..."
+	fish_button.custom_minimum_size=Vector2(300,42)
+	fish_button.pressed.connect(reel_fish)
+	v.add_child(fish_button)
+	fish_panel.hide()
+
+func start_fishing():
+	if fishing_state>0:return
+	if stamina<4:say("Energi habis");return
+	fishing_state=1
+	fishing_wait=rng.randf_range(2.0,4.5)/sqrt(float(rod_level))
+	fishing_timer=fishing_wait
+	fish_panel.show()
+	fish_prompt.text="Kail dilempar — tunggu ikan..."
+	fish_button.text="Batal"
+	bobber=ball(self,Vector3(9.35,.24,clampf(player.position.z,-3.5,1.8)),Vector3(.17,.22,.17),Color("#ff8a78"),1.1)
+	set_mood("focus",fishing_wait+3)
+	play_anim("Interact")
+	say("Memancing di Moonlight Pond")
+
+func cancel_fishing():
+	fishing_state=0
+	if is_instance_valid(bobber):bobber.queue_free();bobber=null
+	if is_instance_valid(fish_panel):fish_panel.hide()
+
+func update_fishing(delta: float):
+	if fishing_state==0:return
+	fishing_timer-=delta
+	if fishing_state==1:
+		fish_meter.value=1.0-maxf(0,fishing_timer)/fishing_wait
+		if fishing_timer<=0:
+			fishing_state=2
+			fishing_timer=1.2+rod_level*.24
+			fish_prompt.text="IKAN MENGGIGIT! Tarik sekarang!"
+			fish_button.text="TARIK KAIL!"
+			play_sfx(loot_sound)
+			set_mood("surprise",1.5)
+	elif fishing_state==2:
+		fish_meter.value=clampf(fishing_timer/(1.2+rod_level*.24),0,1)
+		if ai and fishing_timer<.9:reel_fish()
+		elif fishing_timer<=0:cancel_fishing();say("Ikan lepas! Coba lagi")
+
+func reel_fish():
+	if fishing_state==2:
+		var roll=rng.randf()+float(rod_level-1)*.018+(.06 if sun.light_energy<.8 else 0.0)+(.03 if rain_time>0 else 0.0)
+		var tier=0 if roll<.48 else (1 if roll<.76 else (2 if roll<.93 else (3 if roll<1.035 else 4)))
+		var index=tier*6+rng.randi_range(0,5)
+		var name=FISH_NAMES[index]
+		fish_collection[name]=int(fish_collection.get(name,0))+1
+		fish+=1
+		coins+=8+tier*14+rod_level*2
+		stamina=maxf(0,stamina-4)
+		award(4+tier*3)
+		flash(Vector3(9.3,.3,player.position.z),Color("#9defff"),8+tier*2)
+		say("Ikan tertangkap: "+name+" • "+["Common","Uncommon","Rare","Epic","Legendary"][tier])
+		chime()
+		cancel_fishing()
+	elif fishing_state==1:
+		cancel_fishing()
+		say("Memancing dibatalkan")
+
+func show_fishing_shop():
+	open_menu("KOLEKSI IKAN")
+	button(menu,"Jenis ikan %d / 30 • Total %d"%[fish_collection.size(),fish],show_fish_collection)
+	button(menu,"Joran Lv.%d → %d • %d koin"%[rod_level,rod_level+1,rod_level*55],func():upgrade_rod();show_fishing_shop())
+	button(menu,"Ke kolam pancing",func():close_menu();order("fish",-1,Vector3(8,0,-1)))
+	button(menu,"Kembali",close_menu)
+
+func upgrade_rod():
+	if rod_level>=10:say("Joran sudah maksimal");return
+	if coins<rod_level*55:say("Koin belum cukup");return
+	coins-=rod_level*55
+	rod_level+=1
+	save_game()
+	say("Joran berhasil ditingkatkan")
+
+func show_fish_collection():
+	open_menu("KOLEKSI IKAN %d/30"%fish_collection.size())
+	var scroll=ScrollContainer.new()
+	scroll.custom_minimum_size=Vector2(440,350)
+	menu.add_child(scroll)
+	var list=VBoxContainer.new()
+	scroll.add_child(list)
+	for name in FISH_NAMES:
+		var l=Label.new()
+		l.text=name+"  ×"+str(fish_collection[name]) if fish_collection.has(name) else "???  •  Belum ditemukan"
+		list.add_child(l)
+	button(menu,"Kembali",show_fishing_shop)

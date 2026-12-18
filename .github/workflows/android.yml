@@ -49,9 +49,9 @@ jobs:
           python3 get_assets.py
           godot --headless --editor --import --path .
           godot --headless --path . --script tests/smoke.gd
-          godot --headless --path . --export-debug Android "$RUNNER_TEMP/Glowstead-Living-Farm.apk"
-          test -s "$RUNNER_TEMP/Glowstead-Living-Farm.apk"
+          godot --headless --path . --export-debug Android "$RUNNER_TEMP/Glowstead-Enchanted-Kingdom.apk"
+          test -s "$RUNNER_TEMP/Glowstead-Enchanted-Kingdom.apk"
       - uses: actions/upload-artifact@v4
         with:
-          name: Glowstead-Living-Farm
-          path: ${{ runner.temp }}/Glowstead-Living-Farm.apk
+          name: Glowstead-Enchanted-Kingdom
+          path: ${{ runner.temp }}/Glowstead-Enchanted-Kingdom.apk

@@ -4,9 +4,18 @@ func _initialize():
 	call_deferred("run")
 
 func run():
+	# Emulate the actual v1.2 save format in an isolated test environment.
+	var save=FileAccess.open("user://glowstead.json",FileAccess.WRITE)
+	var old_plots=[]
+	for i in range(30):old_plots.append([-1,0,false])
+	save.store_string(JSON.stringify({"coins":777,"level":4,"xp":7,"tool":3,"barn":2,"land":2,"inventory":[0,0,0,0,0],"zoom":1,"kills":8,"crystals":12,"fish":3,"plots":old_plots}))
+	save.close()
 	var scene = load("res://main.tscn").instantiate()
 	root.add_child(scene)
 	await process_frame
+	assert(scene.coins==777 and scene.level==4 and scene.tool_grade==3 and scene.kills==8 and scene.fish==3)
+	assert(scene.plots.size()==54 and scene.weapon_levels[0]==3)
+	scene.level=1
 	scene.coins=1000
 	scene.target=0
 	scene.action="plot"
@@ -88,7 +97,7 @@ func run():
 	var gold=scene.coins
 	scene.open_crate(scene.crates.size()-1)
 	assert(scene.coins>gold and scene.dragon_owned and is_instance_valid(scene.dragon))
-	assert(scene.animals.size()==5)
+	assert(scene.animals.size()==9)
 	scene.animals[0].ready=12
 	var products=scene.farm_products
 	scene.care_animal(0)
@@ -101,7 +110,36 @@ func run():
 	assert(not scene.hud_root.visible)
 	scene.toggle_photo()
 	assert(scene.hud_root.visible)
-	print("PASS: drag, zoom, combat damage/death, health, loot, dragon, animals, rain, audio, photo, farming, upgrades, AI, endless levels")
+	for i in range(6):
+		scene.choose_hero(i)
+		assert(scene.hero_index==i and is_instance_valid(scene.hero_model) and is_instance_valid(scene.weapon_node))
+	for i in range(6):
+		scene.equip_weapon(i)
+		assert(scene.weapon_index==i)
+	scene.coins=2000
+	var old_weapon=scene.weapon_levels[5]
+	scene.upgrade_weapon()
+	assert(scene.weapon_levels[5]==old_weapon+1)
+	scene.land=4
+	scene.buy_estate()
+	assert(scene.estate==1 and scene.allowed(30) and not scene.allowed(42))
+	scene.buy_estate()
+	assert(scene.estate==2 and scene.allowed(53))
+	var old_fish=scene.fish
+	scene.start_fishing()
+	assert(scene.fishing_state==1)
+	scene.update_fishing(10.0)
+	assert(scene.fishing_state==2)
+	scene.reel_fish()
+	assert(scene.fish==old_fish+1 and scene.fish_collection.size()==1)
+	scene.set_mood("happy",2)
+	scene.update_portrait(.1)
+	assert(scene.portrait.texture!=null)
+	scene.save_game()
+	var new_save=FileAccess.open("user://glowstead.json",FileAccess.READ)
+	var d=JSON.parse_string(new_save.get_as_text())
+	assert(d.estate==2 and d.hero==5 and d.weapon==5 and d.plots.size()==54)
+	print("PASS: v1.2 migration, six heroes, portraits, six weapons, two expansions, fishing mini-game, and all legacy gameplay")
 	scene.queue_free()
 	await process_frame
 	quit()

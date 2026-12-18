@@ -8,3 +8,11 @@ assets/chime.wav
 assets/attack.wav
 assets/defeat.wav
 assets/loot.wav
+
+assets/knight.glb
+assets/barbarian.glb
+assets/rogue.glb
+assets/hooded.glb
+assets/*_texture.png
+assets/*_texture.png.import
+assets/portraits/
