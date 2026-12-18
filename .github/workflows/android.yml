@@ -50,9 +50,10 @@ jobs:
           godot --headless --editor --import --path .
           godot --headless --path . --script tests/smoke.gd
           godot --headless --path . --script tests/village.gd
-          godot --headless --path . --export-debug Android "$RUNNER_TEMP/Glowstead-Living-Village.apk"
-          test -s "$RUNNER_TEMP/Glowstead-Living-Village.apk"
+          godot --headless --path . --script tests/adventure.gd
+          godot --headless --path . --export-debug Android "$RUNNER_TEMP/Glowstead-Beyond-the-Valley.apk"
+          test -s "$RUNNER_TEMP/Glowstead-Beyond-the-Valley.apk"
       - uses: actions/upload-artifact@v4
         with:
-          name: Glowstead-Living-Village
-          path: ${{ runner.temp }}/Glowstead-Living-Village.apk
+          name: Glowstead-Beyond-the-Valley
+          path: ${{ runner.temp }}/Glowstead-Beyond-the-Valley.apk

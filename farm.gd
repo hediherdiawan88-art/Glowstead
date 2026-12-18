@@ -205,6 +205,10 @@ var workshop_nodes: Dictionary={}
 var music_theme=-1
 var footstep: AudioStreamPlayer
 var step_clock=0.0
+var adventure: Node
+var adventure_save: Dictionary={}
+var farm_right: VBoxContainer
+var farm_footer: PanelContainer
 
 func _ready():
 	rng.seed = 9128
@@ -216,6 +220,9 @@ func _ready():
 	setup_living_farm()
 	setup_village()
 	make_ui()
+	adventure=load("res://adventure.gd").new()
+	add_child(adventure)
+	adventure.setup(self,adventure_save)
 	update_quality()
 	update_hud()
 	get_viewport().size_changed.connect(update_camera)
@@ -285,6 +292,7 @@ func set_zoom(value: float):
 		zoom_label.text = "%.1fx" % zoom_factor
 
 func update_zoom_camera(delta: float):
+	if is_instance_valid(adventure) and adventure.active():adventure.camera_tick(delta);return
 	if not is_instance_valid(camera) or not is_instance_valid(player): return
 	var blend = 1.0 - exp(-delta * 8.0)
 	camera.size = lerpf(camera.size, base_camera_size / zoom_factor, blend)
@@ -305,12 +313,14 @@ func clear_touch(index: int):
 		pinch_distance = 0.0
 
 func ground_at(pos: Vector2) -> Vector3:
+	if is_instance_valid(adventure) and adventure.active():return adventure.ray_ground(pos)
 	var origin = camera.project_ray_origin(pos)
 	var direction = camera.project_ray_normal(pos)
 	if abs(direction.y)<.001: return Vector3.ZERO
 	return origin+direction*(-origin.y/direction.y)
 
 func pan_camera(previous: Vector2, current: Vector2):
+	if is_instance_valid(adventure) and adventure.active():adventure.pan(previous,current);return
 	if not camera_free:
 		free_focus=camera_focus
 		camera_free=true
@@ -323,6 +333,7 @@ func follow_player():
 	say("Kamera mengikuti karakter")
 
 func drag_motion(previous: Vector2,current: Vector2):
+	if is_instance_valid(adventure) and adventure.active():adventure.drag(previous,current);return
 	if drag_player:
 		var shift=ground_at(current)-ground_at(previous)
 		if shift.length()>.01:
@@ -635,6 +646,7 @@ func make_ui():
 	root.add_child(build_hint)
 	build_hint.hide()
 	var right=VBoxContainer.new()
+	farm_right=right
 	right.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
 	right.position=Vector2(-218,18)
 	right.custom_minimum_size=Vector2(198,0)
@@ -684,7 +696,9 @@ func make_ui():
 	button(right,"BENGKEL",show_weapons)
 	button(right,"EKSPANSI",show_expansions)
 	button(right,"DESA & KREASI",show_village)
+	button(right,"JELAJAH DUNIA",func():adventure.show_map())
 	var footer=PanelContainer.new()
+	farm_footer=footer
 	footer.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
 	footer.offset_left=20
 	footer.offset_right=-20
@@ -804,7 +818,7 @@ func show_settings():
 	button(menu,"Intensitas glow: %.1f"%bloom_intensity,func(): bloom_intensity=1.0 if bloom_intensity>=2.5 else bloom_intensity+.5; update_quality(); show_settings())
 	button(menu,"Musik: "+("ON" if music_on else "OFF"),toggle_music)
 	button(menu,"Efek suara: "+("ON" if sfx_on else "OFF"),func(): sfx_on=not sfx_on; show_settings())
-	button(menu,"Versi 1.4.0",tap_version)
+	button(menu,"Versi 1.5.0",tap_version)
 	if unlocked:
 		button(menu,"AI Autopilot: "+("ON" if ai else "OFF"),func(): ai=not ai; show_settings())
 		button(menu,"Strategi AI: "+["Seimbang","Profit","Panen","Guardian","Progress","Peternak","Sosial","Explorer","Ultimate"][ai_mode],func(): ai_mode=(ai_mode+1)%9; show_settings())
@@ -867,7 +881,9 @@ func say(s: String):
 	elif "energi habis" in low:set_mood("tired",2)
 
 func next_seed():
-	selected=(selected+1)%unlocked_seed_count()
+	for i in range(SEEDS.size()):
+		selected=(selected+1)%SEEDS.size()
+		if seed_available(selected):break
 	update_hud()
 
 func rest():
@@ -969,6 +985,7 @@ func handle_tap(pos: Vector2):
 	world_tap(pos)
 
 func world_tap(pos: Vector2):
+	if is_instance_valid(adventure) and adventure.active():adventure.tap(pos);return
 	if build_mode>0:
 		build_at(ground_at(pos))
 		return
@@ -1247,6 +1264,7 @@ func open_crate(id: int):
 
 func ai_decide():
 	if stamina<15 or hp<35:rest();return
+	if is_instance_valid(adventure) and adventure.maybe_depart():return
 	if village_ai():return
 	if crates.size()>0:
 		var nearest=0
@@ -1299,6 +1317,7 @@ func ai_decide():
 
 func _process(delta):
 	update_zoom_camera(delta)
+	if is_instance_valid(adventure) and adventure.active():adventure.tick(delta);return
 	if pause_game:
 		update_portrait(delta)
 		return
@@ -1461,7 +1480,7 @@ func save_game():
 		animal_save.append({"name":a1.name,"kind":a1.kind,"hunger":a1.hunger,"happy":a1.happy,"health":a1.health,"age":a1.age,"ready":a1.ready})
 	var f=FileAccess.open(storage+".tmp",FileAccess.WRITE)
 	if not f:return
-	f.store_string(JSON.stringify({"coins":coins,"level":level,"xp":xp,"harvests":harvests,"tool":tool_grade,"barn":barn,"land":land,"inventory":inventory,"quality":quality,"ai":ai,"unlocked":unlocked,"mode":ai_mode,"bloom":bloom_on,"intensity":bloom_intensity,"music":music_on,"sfx":sfx_on,"auto_sell":auto_sell,"zoom":zoom_factor,"hp":hp,"kills":kills,"crystals":crystals,"fertilizer":fertilizer,"dragon":dragon_owned,"fish":fish,"products":farm_products,"skill_points":skill_points,"combat_skill":combat_skill,"farm_skill":farm_skill,"decorated":decorated,"last_saved":Time.get_unix_time_from_system(),"hero":hero_index,"weapon":weapon_index,"weapon_levels":weapon_levels,"element":weapon_element,"estate":estate,"rod":rod_level,"fish_collection":fish_collection,"plots":a,"selected":selected,"village_day":village_day,"day_elapsed":day_elapsed,"friendship":friendship,"quests":quest_days,"decor_data":decor_data,"animals":animal_save,"workshops":workshop_levels,"production":production,"goods":goods_stock,"market_day":market_day,"market_seed":market_seed,"market_amount":market_amount,"market_claimed":market_claimed,"auction_day":auction_day,"house_level":house_level,"daily_catch":daily_catch,"festival_claimed":festival_claimed}))
+	f.store_string(JSON.stringify({"coins":coins,"level":level,"xp":xp,"harvests":harvests,"tool":tool_grade,"barn":barn,"land":land,"inventory":inventory,"quality":quality,"ai":ai,"unlocked":unlocked,"mode":ai_mode,"bloom":bloom_on,"intensity":bloom_intensity,"music":music_on,"sfx":sfx_on,"auto_sell":auto_sell,"zoom":zoom_factor,"hp":hp,"kills":kills,"crystals":crystals,"fertilizer":fertilizer,"dragon":dragon_owned,"fish":fish,"products":farm_products,"skill_points":skill_points,"combat_skill":combat_skill,"farm_skill":farm_skill,"decorated":decorated,"last_saved":Time.get_unix_time_from_system(),"hero":hero_index,"weapon":weapon_index,"weapon_levels":weapon_levels,"element":weapon_element,"estate":estate,"rod":rod_level,"fish_collection":fish_collection,"plots":a,"selected":selected,"village_day":village_day,"day_elapsed":day_elapsed,"friendship":friendship,"quests":quest_days,"decor_data":decor_data,"animals":animal_save,"workshops":workshop_levels,"production":production,"goods":goods_stock,"market_day":market_day,"market_seed":market_seed,"market_amount":market_amount,"market_claimed":market_claimed,"auction_day":auction_day,"house_level":house_level,"daily_catch":daily_catch,"festival_claimed":festival_claimed,"adventure":adventure.data() if is_instance_valid(adventure) else adventure_save}))
 	f.flush()
 	f.close()
 	if FileAccess.file_exists(storage):
@@ -1496,6 +1515,7 @@ func load_game():
 	fish_collection=d.get("fish_collection",{})
 	saved_plots=d.get("plots",[])
 	selected=clampi(int(d.get("selected",0)),0,SEEDS.size()-1)
+	adventure_save=d.get("adventure",{})
 	village_day=maxi(1,int(d.get("village_day",1)))
 	day_elapsed=float(d.get("day_elapsed",0))
 	friendship=d.get("friendship",[])
@@ -1630,6 +1650,7 @@ func show_activities():
 	button(menu,"Telur naga: 12 kristal",func(): hatch_dragon(); show_activities())
 	button(menu,"Dekorasi kebun: 45 koin",func(): buy_decoration(); show_activities())
 	button(menu,"KOLEKSI IKAN / JORAN",show_fishing_shop)
+	button(menu,"JELAJAH DUNIA",func():adventure.show_map())
 	button(menu,"DESA & KREASI",show_village)
 	button(menu,"Kembali",close_menu)
 
@@ -2569,12 +2590,15 @@ func unlocked_seed_count()->int:
 func show_seed_catalog():
 	open_menu("KATALOG BENIH")
 	for i in range(SEEDS.size()):
-		var unlocked_seed=i<unlocked_seed_count()
+		var unlocked_seed=seed_available(i)
 		button(menu,SEEDS[i]+(" • %d koin • stok %d"%[PRICE[i],inventory[i]] if unlocked_seed else " • Lv.%d"%(i*3+1)),func():select_seed(i);show_seed_catalog())
 	button(menu,"Kembali",show_shop)
 
+func seed_available(i:int)->bool:
+	return i<unlocked_seed_count() or (is_instance_valid(adventure) and adventure.has_seed(i))
+
 func select_seed(i:int):
-	if i>=unlocked_seed_count():say("Benih masih terkunci");return
+	if not seed_available(i):say("Benih masih terkunci");return
 	selected=i;save_game()
 
 func update_village_audio(delta:float):
