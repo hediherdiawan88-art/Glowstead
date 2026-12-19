@@ -1,13 +1,27 @@
 extends Node3D
 
+const MONSTERS = preload("res://monsters.gd")
+const COMPANIONS = ["Mini Dragon","Silk Weaver","Wispy"]
+const COMPANION_COLORS = [Color("#ffb76b"),Color("#a8f6b5"),Color("#99e7ff")]
+const CROSSOVER = preload("res://crossover.gd")
+const RIVERGUARD = preload("res://riverguard.gd")
+var raid = RIVERGUARD.new(self)
+var decor_pointer := -1
+var decor_pointer_id := -99
+var decor_candidate := Vector3.ZERO
+var decor_dragging := false
+var decor_marker: MeshInstance3D
+var mill_blades: Node3D
+
+
 const SEEDS = ["Sunroot", "Moonberry", "Crystal Bloom", "Starfruit", "Aurora Lily", "Honey Carrot", "Blush Radish", "Mint Leaf", "Cloud Pea", "Sakura Bean", "Pearl Onion", "Golden Corn", "Rose Tomato", "Dream Melon", "Ember Pepper", "Sun Mango", "Glow Grape", "Coral Berry", "Silver Potato", "Maple Pumpkin", "Amber Apple", "Copper Wheat", "Spice Beet", "Harvest Fig", "Ruby Squash", "Snow Cabbage", "Frost Turnip", "Ice Berry", "Winter Mint", "Blue Lotus", "Snowdrop", "Moon Plum", "Prism Orchid", "Celestial Rice", "Dragon Fruit", "Star Anise", "Eclipse Rose", "Spirit Mushroom", "Rainbow Fern", "Astral Blossom"]
 const PRICE = [3, 7, 15, 27, 45, 12, 15, 18, 21, 24, 27, 30, 33, 36, 39, 42, 45, 48, 51, 54, 57, 60, 63, 66, 69, 72, 75, 78, 81, 84, 87, 90, 93, 96, 99, 102, 105, 108, 111, 114]
 const VALUE = [13, 25, 49, 85, 145, 35, 44, 53, 62, 71, 80, 89, 98, 107, 116, 125, 134, 143, 152, 161, 170, 179, 188, 197, 206, 215, 224, 233, 242, 251, 260, 269, 278, 287, 296, 305, 314, 323, 332, 341]
 const GROW = [9.0, 14.0, 19.0, 25.0, 32.0, 16.0, 20.0, 24.0, 28.0, 32.0, 36.0, 40.0, 19.0, 23.0, 27.0, 31.0, 35.0, 39.0, 43.0, 22.0, 26.0, 30.0, 34.0, 38.0, 42.0, 46.0, 25.0, 29.0, 33.0, 37.0, 41.0, 45.0, 49.0, 28.0, 32.0, 36.0, 40.0, 44.0, 48.0, 52.0]
 const BIOMES = ["Green Valley","Golden Meadow","Whispering Forest","Crystal Lake","Frozen Highlands","Crimson Desert","Mystic Swamp","Enchanted Village","Celestial Garden","Eternal Farm"]
 const COLORS = [Color("#ffb647"),Color("#d98bff"),Color("#5ae9ff"),Color("#ff6ca0"),Color("#c6ff92")]
-const CHAR_NAMES=["Celeste","Kael","Arlo","Finn","Aurora","Luna","Bramble"]
-const CHAR_ROLES=["Penyihir","Ksatria","Petualang","Pemburu","Penjelajah","Petani","Penjaga Kebun"]
+const CHAR_NAMES=["Celeste","Kael","Arlo","Finn","Aurora","Luna","Bramble","Hunter"]
+const CHAR_ROLES=["Penyihir","Ksatria","Petualang","Pemburu","Penjelajah","Petani","Penjaga Kebun","Pemburu Naga"]
 const CHAR_ASSETS=["player","knight","barbarian","rogue","hooded",""]
 const WEAPONS=["Pedang","Kapak","Tongkat Sihir","Busur","Palu","Belati"]
 const WEAPON_DAMAGE=[16,22,13,12,27,10]
@@ -89,6 +103,11 @@ var boss_spawned = 0
 var dragon_owned = false
 var dragon: Node3D
 var dragon_clock = 0.0
+var companion_kind: int=0
+var companion_support: float=0.0
+var companion_rig: Dictionary={}
+var river_foam: Array=[]
+var river_fireflies: Array=[]
 var animal_clock = 0.0
 var event_clock = 0.0
 var event_name = ""
@@ -149,6 +168,12 @@ var bloom_on = true
 var bloom_intensity = 1.5
 var hud: Label
 var hud_header: PanelContainer
+var hud_details: VBoxContainer
+var menu_scroll: ScrollContainer
+var farm_scroll: ScrollContainer
+var scroll_tip: Label
+var touch_menu := preload("res://menu_touch.gd").new()
+const HUNTER_BADGE = "res://assets/crossover/hunter-badge.svg"
 var header_toggle: Button
 var right_toggle: Button
 var bottom_toggle: Button
@@ -164,7 +189,21 @@ var status: Label
 var seed_label: Label
 var panel: PanelContainer
 var menu: VBoxContainer
+var menu_dim: ColorRect
+var menu_tween: Tween
+var menu_closing=false
+var title_layer: Control
+var title_active=false
+var allow_title_headless=false
+var hud_hidden_state={}
+var music_vol=.8
+var sfx_vol=.9
+const UI_FONT="res://assets/ui/Fredoka.ttf"
+const UI_ICONS={"PENGATURAN":"settings","TOKO & UPGRADE":"store","JUAL PANEN":"paid","IKUTI CHIBI":"locate","AKTIVITAS":"stars","KARAKTER":"person","BENGKEL":"build","EKSPANSI":"map","DESA & KREASI":"home","JELAJAH DUNIA":"explore","TUTUP":"close","Simpan":"save","Istirahat":"hotel","MULAI BERMAIN":"play","LANJUTKAN":"play","KELUAR":"exit","Menu Utama":"menu","Kredit & Lisensi":"info","KREDIT":"info","PULANG KE KEBUN":"home","Pulang ke kebun":"home","PETA DUNIA":"map"}
 var music: AudioStreamPlayer
+var dragon_music: AudioStreamPlayer
+var dragon_music_active := false
+var dragon_music_mix := 0.0
 var sound: AudioStreamPlayer
 var rng = RandomNumberGenerator.new()
 var material_cache = {}
@@ -242,6 +281,7 @@ func _ready():
 	get_viewport().size_changed.connect(update_camera)
 	update_camera()
 	if music_on: music.play()
+	show_title()
 
 func mat(col: Color, emission: float = 0.0) -> StandardMaterial3D:
 	var key = str(col) + str(emission)
@@ -319,6 +359,7 @@ func update_zoom_camera(delta: float):
 	camera.look_at(camera_focus)
 
 func clear_touch(index: int):
+	if decor_pointer_id==index:decor_drag_cancel()
 	touch_points.erase(index)
 	touch_starts.erase(index)
 	if touch_points.is_empty():
@@ -366,6 +407,17 @@ func toggle_photo():
 	photo_button.text="Kembali" if photo_mode else "Foto"
 
 func _input(event):
+	if is_instance_valid(hud_root) and hud_root.visible:
+		var surfaces: Array = []
+		if is_instance_valid(panel) and panel.visible:
+			surfaces.append(menu_scroll)
+		elif is_instance_valid(adventure) and adventure.active():
+			surfaces.append(adventure.side_scroll)
+		else:
+			surfaces.append(farm_scroll)
+		if touch_menu.accepts(event,surfaces):
+			get_viewport().set_input_as_handled()
+			return
 	# Release over a HUD control may be consumed; clean up after normal input dispatch.
 	if event is InputEventScreenTouch and not event.pressed:
 		clear_touch.call_deferred(event.index)
@@ -375,6 +427,7 @@ func _input(event):
 
 func clear_mouse():
 	mouse_down=false
+	if decor_pointer_id==-1:decor_drag_cancel()
 
 func make_world():
 	var world=WorldEnvironment.new()
@@ -416,17 +469,20 @@ func make_world():
 		var x=rng.randf_range(-11,11)
 		var z=rng.randf_range(-10.5,10.5)
 		if abs(x)<9.4 and abs(z)<8.5: continue
+		if absf(x-farm_river_x(z))<2.0:continue
 		tree(Vector3(x,0,z),rng.randf_range(0.7,1.35))
 	for i in range(40):
 		var x=rng.randf_range(-11.25,11.25)
 		var z=rng.randf_range(-10.7,10.7)
 		if absf(x)<9.3 and absf(z)<8.9:continue
+		if absf(x-farm_river_x(z))<1.85:continue
 		nature(self,"Bush" if i%4==0 else "Grass_2",Vector3(x,.04,z),.20 if i%4==0 else .36,rng.randf()*TAU)
 	for i in range(95):
 		var x=rng.randf_range(-10.6,10.6)
 		var z=rng.randf_range(-10,10)
 		if abs(x)<7.4 and z<3.5 and z>-6.5: continue
 		if abs(x)<1 or abs(z-3.8)<1: continue
+		if absf(x-farm_river_x(z))<1.65:continue
 		tube(self,Vector3(x,0.09,z),0.025,0.06,0.18,Color("#89bc83"))
 		ball(self,Vector3(x,0.22,z),Vector3(0.14,0.16,0.14),Color("#ffccd1"),0.12)
 	for x in [-7.6,7.6]:
@@ -481,6 +537,21 @@ func house(pos: Vector3,is_barn: bool):
 	var n=Node3D.new()
 	add_child(n)
 	n.position=pos
+	if not is_barn:
+		var lodge:=CROSSOVER.fit(n,RIVERGUARD.PATH+"lodge.glb",4.35,4.45)
+		if lodge:
+			lodge.name="RiverLodge"
+			box(n,Vector3(0,.10,.13),Vector3(4.48,.20,3.05),Color("#637878"))
+			for side in [-1,1]:
+				var colonnade:=Node3D.new()
+				n.add_child(colonnade);colonnade.position=Vector3(side*1.55,0,1.82)
+				CROSSOVER.fit(colonnade,RIVERGUARD.PATH+"pillar.glb",1.75,.62)
+				ball(n,Vector3(side*1.16,1.38,1.60),Vector3(.10,.23,.10),Color("#ffe29c"),2.6)
+			for j in range(3):
+				box(n,Vector3(0,.035,2.0+j*.30),Vector3(1.55,.07,.27),Color("#9c9582"))
+			light(n,Vector3(0,1.3,2.2),Color("#ffc57b"),1.5,4.2)
+			make_label(n,"RUMAH ARUS BULAN",Vector3(0,4.60,0),Color("#fff2cd"),30)
+			return
 	var col=Color("#a55b46") if is_barn else Color("#e4ba87")
 	box(n,Vector3(0,1,0),Vector3(3.2,2,2.7),col)
 	for side in [-1,1]:
@@ -508,7 +579,17 @@ func create_chibi():
 	weapon_mount=null
 	face_eyes.clear()
 	face_mouth=null
-	if hero_index==6 and ResourceLoader.exists("res://assets/quaternius/Character.gltf"):
+	if hero_index==7 and ResourceLoader.exists(CROSSOVER.HUNTER):
+		hero_model=CROSSOVER.fit(body,CROSSOVER.HUNTER,2.55,1.85)
+		animator=CROSSOVER.player(hero_model)
+		var hunter_rig:=find_skeleton(hero_model) if is_instance_valid(hero_model) else null
+		if hunter_rig and hunter_rig.find_bone("RightHand")>=0:
+			var hunter_grip:=BoneAttachment3D.new()
+			hunter_rig.add_child(hunter_grip)
+			hunter_grip.bone_name="RightHand"
+			weapon_mount=hunter_grip
+		play_anim("Idle")
+	elif hero_index==6 and ResourceLoader.exists("res://assets/quaternius/Character.gltf"):
 		hero_model=load("res://assets/quaternius/Character.gltf").instantiate()
 		body.add_child(hero_model)
 		hero_model.scale=Vector3.ONE*.66
@@ -540,7 +621,7 @@ func create_chibi():
 				if skeleton:
 					var attach=BoneAttachment3D.new()
 					skeleton.add_child(attach)
-					attach.bone_name="hand.r" if skeleton.find_bone("hand.r")>=0 else "handslot.r"
+					attach.bone_name="handslot.r" if skeleton.find_bone("handslot.r")>=0 else "hand.r"
 					weapon_mount=attach
 				hide_equipment(hero_model)
 	else:
@@ -570,6 +651,7 @@ func create_chibi():
 		weapon_mount=Node3D.new()
 		body.add_child(weapon_mount)
 		weapon_mount.position=Vector3(.43,.73,.25)
+	cache_weapon_orientation()
 	make_weapon()
 
 func find_skeleton(n: Node) -> Skeleton3D:
@@ -580,13 +662,20 @@ func find_skeleton(n: Node) -> Skeleton3D:
 	return null
 
 func hide_equipment(n: Node):
-	var low=str(n.name).to_lower()
-	for word in ["wand","staff","spellbook","sword","shield","axe","dagger","crossbow","hammer"]:
-		if word in low and n is MeshInstance3D:n.visible=false
+	# Sembunyikan semua senjata/perisai/properti bawaan model (KayKit) supaya tidak menumpuk dengan senjata game.
+	if n is MeshInstance3D:
+		var low=str(n.name).to_lower()
+		for word in ["wand","staff","spellbook","sword","shield","axe","dagger","crossbow","hammer","knife","mug","throwable","bow","spear","mace"]:
+			if word in low:n.visible=false;break
+		var p=n.get_parent()
+		while p and not (p is Skeleton3D):
+			if p is BoneAttachment3D and ("hand" in String(p.bone_name).to_lower() or "slot" in String(p.bone_name).to_lower()):
+				n.visible=false;break
+			p=p.get_parent()
 	for c in n.get_children():hide_equipment(c)
 
 func choose_hero(i: int):
-	hero_index=clampi(i,0,6)
+	hero_index=clampi(i,0,CHAR_NAMES.size()-1)
 	create_chibi()
 	set_mood("happy",2)
 	save_game()
@@ -595,6 +684,10 @@ func choose_hero(i: int):
 func play_anim(name: String):
 	if not is_instance_valid(animator):return
 	var clip=name
+	if hero_index==7:
+		clip={"Idle":"Sword idle (guard)","Running_A":"Run","Walking_A":"Walk","Interact":"Block (unarmed)","1H_Melee_Attack_Chop":"Sword slash","1H_Ranged_Shoot":"Sword thrust","Spellcast_Shoot":"Sword thrust"}.get(name,"Sword idle (guard)")
+		CROSSOVER.clip(animator,clip,clip in ["Sword idle (guard)","Run","Walk"])
+		return
 	if hero_index==6:
 		clip={"Running_A":"Run","Walking_A":"Walk","Interact":"Duck","1H_Melee_Attack_Chop":"Punch","1H_Ranged_Shoot":"Punch","Spellcast_Shoot":"Wave"}.get(name,name)
 	if animator.has_animation(clip):
@@ -643,7 +736,7 @@ func setup_navigation():
 	pathfinder.update()
 	for x in range(-23,24):
 		for z in range(-23,10):
-			if (z>=6 and abs(abs(x)-5)<=2) or (x>=9 and x<=11 and z>=-4 and z<=2):
+			if (z>=6 and abs(abs(x)-5)<=2) or (absf(x-farm_river_x(z))<1.3 and absf(z-3.8)>1.0 and z>=-10 and z<=9):
 				pathfinder.set_point_solid(Vector2i(x,z))
 
 func refresh_land():
@@ -686,23 +779,24 @@ func make_ui():
 	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	root.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	canvas.add_child(root)
-	var theme=Theme.new()
-	theme.default_font_size=19
-	root.theme=theme
+	root.theme=make_theme()
 	var header=PanelContainer.new()
 	hud_header=header
 	header.position=Vector2(20,55)
 	header.custom_minimum_size=Vector2(670,74)
-	header.add_theme_stylebox_override("panel",style(Color("#172c36e8")))
+	header.add_theme_stylebox_override("panel",glass(Color("#13333be6")))
+	header.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	root.add_child(header)
 	var headrow=HBoxContainer.new()
 	header.add_child(headrow)
 	portrait=TextureRect.new()
+	portrait.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	portrait.custom_minimum_size=Vector2(84,84)
 	portrait.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
 	portrait.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	headrow.add_child(portrait)
 	var v=VBoxContainer.new()
+	hud_details=v
 	headrow.add_child(v)
 	mood_label=Label.new()
 	mood_label.add_theme_font_size_override("font_size",16)
@@ -718,18 +812,19 @@ func make_ui():
 	status.position=Vector2(24,172)
 	status.add_theme_font_size_override("font_size",19)
 	status.modulate=Color("#fff1c4")
+	status.add_theme_color_override("font_outline_color",Color("#10242c"))
+	status.add_theme_constant_override("outline_size",6)
 	root.add_child(status)
 	build_hint=Label.new()
 	build_hint.position=Vector2(24,247)
 	build_hint.modulate=Color("#ffecbc")
+	build_hint.add_theme_color_override("font_outline_color",Color("#10242c"))
+	build_hint.add_theme_constant_override("outline_size",6)
 	root.add_child(build_hint)
 	build_hint.hide()
 	var right=VBoxContainer.new()
 	farm_right=right
-	right.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
-	right.position=Vector2(-218,59)
-	right.custom_minimum_size=Vector2(198,0)
-	root.add_child(right)
+	farm_scroll=make_side_scroll(root,right)
 	button(right,"PENGATURAN",show_settings)
 	button(right,"TOKO & UPGRADE",show_shop)
 	button(right,"JUAL PANEN",sell_all)
@@ -765,7 +860,7 @@ func make_ui():
 	zoom_bar.add_child(plus)
 	drag_button=Button.new()
 	drag_button.text="Drag: KAMERA"
-	drag_button.custom_minimum_size=Vector2(198,43)
+	drag_button.custom_minimum_size=Vector2(216,43)
 	drag_button.add_theme_stylebox_override("normal",style(Color("#315e5b")))
 	drag_button.pressed.connect(toggle_drag)
 	right.add_child(drag_button)
@@ -776,6 +871,7 @@ func make_ui():
 	button(right,"EKSPANSI",show_expansions)
 	button(right,"DESA & KREASI",show_village)
 	button(right,"JELAJAH DUNIA",func():adventure.show_map())
+	button(right,"DUNGEON",func():adventure.dungeon.show_menu())
 	var footer=PanelContainer.new()
 	farm_footer=footer
 	footer.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
@@ -798,15 +894,26 @@ func make_ui():
 	help.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	help.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
 	row.add_child(help)
+	menu_dim=ColorRect.new()
+	menu_dim.color=Color(.02,.05,.08,.66)
+	menu_dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	menu_dim.mouse_filter=Control.MOUSE_FILTER_STOP
+	menu_dim.z_index=49
+	menu_dim.gui_input.connect(func(e):
+		if e is InputEventMouseButton and e.pressed:close_menu())
+	root.add_child(menu_dim)
+	menu_dim.hide()
 	panel=PanelContainer.new()
 	panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
-	panel.offset_left=-250
-	panel.offset_right=250
-	panel.offset_top=-260
-	panel.offset_bottom=260
-	panel.add_theme_stylebox_override("panel",style(Color("#193341fa")))
+	panel.offset_left=-302
+	panel.offset_right=302
+	panel.offset_top=-275
+	panel.offset_bottom=275
+	panel.add_theme_stylebox_override("panel",glass(Color("#112a32e8")))
+	panel.z_index=50
 	root.add_child(panel)
 	photo_button=Button.new()
+	photo_button.theme=root.theme
 	photo_button.text="Foto"
 	photo_button.position=Vector2(20,208)
 	photo_button.custom_minimum_size=Vector2(90,40)
@@ -816,14 +923,20 @@ func make_ui():
 	var panel_body=VBoxContainer.new()
 	panel.add_child(panel_body)
 	button(panel_body,"TUTUP ×",close_menu)
-	var scroll=ScrollContainer.new()
-	scroll.custom_minimum_size=Vector2(480,448)
-	scroll.size_flags_vertical=Control.SIZE_EXPAND_FILL
-	scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
-	panel_body.add_child(scroll)
+	menu_scroll=new_ui_scroll()
+	menu_scroll.custom_minimum_size=Vector2(0,200)
+	menu_scroll.size_flags_vertical=Control.SIZE_EXPAND_FILL
+	panel_body.add_child(menu_scroll)
 	menu=VBoxContainer.new()
 	menu.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	scroll.add_child(menu)
+	menu.add_theme_constant_override("separation",6)
+	menu_scroll.add_child(menu)
+	scroll_tip=Label.new()
+	scroll_tip.text="Geser untuk melihat pilihan lainnya"
+	scroll_tip.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	scroll_tip.modulate=Color("#b6e6d4")
+	scroll_tip.add_theme_font_size_override("font_size",14)
+	panel_body.add_child(scroll_tip)
 	panel.hide()
 	make_fishing_ui(root)
 	header_toggle=fold_button(root,"STATUS ▴",Vector2(20,12),0)
@@ -844,14 +957,21 @@ func make_ui():
 	compact_hp_label.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	compact_hp.add_child(compact_hp_label)
 	apply_hud_folds()
+	setup_audio_buses()
 	music=AudioStreamPlayer.new()
 	add_child(music)
+	music.bus="Music"
 	music.stream=load("res://assets/music.wav")
 	music.volume_db=-19
+	dragon_music=AudioStreamPlayer.new()
+	dragon_music.bus="Music"
+	dragon_music.volume_db=-60.0
+	add_child(dragon_music)
 	music.finished.connect(func():
 		if music_on: music.play())
 	sound=AudioStreamPlayer.new()
 	add_child(sound)
+	sound.bus="SFX"
 	sound.stream=load("res://assets/chime.wav")
 	sound.volume_db=-13
 	attack_sound=make_audio("res://assets/attack.wav",-10)
@@ -862,6 +982,7 @@ func make_ui():
 	crit_sound=make_audio("res://assets/critical.wav",-8)
 	enemy_sound=make_audio("res://assets/enemy_hit.wav",-9)
 	spell_sound=make_audio("res://assets/spell.wav",-8)
+	apply_volumes()
 
 func fold_button(parent:Control,txt:String,pos:Vector2,slot:int)->Button:
 	var b=Button.new()
@@ -880,19 +1001,24 @@ func toggle_hud_fold(slot:int):
 func apply_hud_folds():
 	if not is_instance_valid(hud_header):return
 	var exploring=is_instance_valid(adventure) and adventure.active()
-	hud_header.visible=not hud_fold[0]
+	hud_header.visible=true
+	hud_details.visible=not hud_fold[0]
+	hud_header.custom_minimum_size=Vector2(104,0) if hud_fold[0] else Vector2(670,74)
+	hud_header.reset_size()
 	farm_right.visible=not exploring and not hud_fold[1]
+	farm_scroll.visible=farm_right.visible
 	farm_footer.visible=not exploring and not hud_fold[2]
 	if is_instance_valid(adventure):
 		adventure.side.visible=exploring and not hud_fold[1]
+		adventure.side_scroll.visible=adventure.side.visible
 		adventure.bottom.visible=exploring and not hud_fold[2]
 		adventure.combat_panel.visible=exploring and not hud_fold[2]
 	header_toggle.text="STATUS ▾" if hud_fold[0] else "STATUS ▴"
 	right_toggle.text="MENU ◀" if hud_fold[1] else "MENU ▶"
 	bottom_toggle.text="AKSI ▴" if hud_fold[2] else "AKSI ▾"
 	bottom_toggle.position.y=667 if hud_fold[2] else 575
-	status.position.y=58 if hud_fold[0] else 172
-	photo_button.position.y=94 if hud_fold[0] else 208
+	status.position.y=172
+	photo_button.position.y=208
 
 func combat_text(parent:Node3D,pos:Vector3,txt:String,color:Color)->Label3D:
 	var label=make_label(parent,txt,pos,color,50)
@@ -903,6 +1029,7 @@ func combat_text(parent:Node3D,pos:Vector3,txt:String,color:Color)->Label3D:
 func make_audio(path: String,volume: float) -> AudioStreamPlayer:
 	var a=AudioStreamPlayer.new()
 	add_child(a)
+	a.bus="SFX"
 	a.stream=load(path)
 	a.volume_db=volume
 	return a
@@ -910,27 +1037,163 @@ func make_audio(path: String,volume: float) -> AudioStreamPlayer:
 func play_sfx(a: AudioStreamPlayer):
 	if sfx_on and is_instance_valid(a):a.play()
 
+func new_ui_scroll() -> ScrollContainer:
+	var sc:=ScrollContainer.new()
+	sc.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
+	sc.vertical_scroll_mode=ScrollContainer.SCROLL_MODE_AUTO
+	sc.follow_focus=true
+	sc.mouse_filter=Control.MOUSE_FILTER_STOP
+	var bar:=sc.get_v_scroll_bar()
+	bar.custom_minimum_size.x=11
+	bar.add_theme_stylebox_override("scroll",style(Color("#142a2ac0")))
+	bar.add_theme_stylebox_override("grabber",style(Color("#8fd4bcaa")))
+	return sc
+
+func make_side_scroll(root:Control,content:VBoxContainer) -> ScrollContainer:
+	var sc:=new_ui_scroll()
+	root.add_child(sc)
+	sc.set_anchors_and_offsets_preset(Control.PRESET_RIGHT_WIDE)
+	sc.offset_left=-224
+	sc.offset_right=-16
+	sc.offset_top=57
+	sc.offset_bottom=-105
+	content.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	content.add_theme_constant_override("separation",3)
+	sc.add_child(content)
+	return sc
+
+func glass(c:Color) -> StyleBoxFlat:
+	var s:=style(c)
+	s.set_border_width_all(1)
+	s.border_width_top=2
+	s.border_color=Color("#a1e1d586")
+	s.shadow_color=Color("#08192399")
+	s.shadow_size=12
+	s.shadow_offset=Vector2(0,5)
+	return s
+
 func style(c: Color) -> StyleBoxFlat:
 	var s=StyleBoxFlat.new()
 	s.bg_color=c
-	s.set_corner_radius_all(16)
-	s.set_border_width_all(1)
-	s.border_color=Color("#81b8a36f")
-	s.content_margin_left=14
-	s.content_margin_right=14
-	s.content_margin_top=10
-	s.content_margin_bottom=10
+	s.set_corner_radius_all(18)
+	s.set_border_width_all(2)
+	s.border_color=Color(.62,.86,.78,.30)
+	s.shadow_color=Color(0,0,0,.34)
+	s.shadow_size=8
+	s.shadow_offset=Vector2(0,3)
+	s.content_margin_left=12
+	s.content_margin_right=12
+	s.content_margin_top=8
+	s.content_margin_bottom=8
 	return s
 
-func button(parent: Node,text: String,cb: Callable):
+func ui_font(weight: int) -> Font:
+	if not ResourceLoader.exists(UI_FONT):return null
+	var v=FontVariation.new()
+	v.base_font=load(UI_FONT)
+	var tag=TextServerManager.get_primary_interface().name_to_tag("weight")
+	v.variation_opentype={tag:float(weight)}
+	return v
+
+func glow_texture(c: Color,hard: float,px: int=64) -> Texture2D:
+	var g=Gradient.new()
+	g.offsets=PackedFloat32Array([0.0,hard,1.0])
+	g.colors=PackedColorArray([c,c,Color(c.r,c.g,c.b,0.0)])
+	var t=GradientTexture2D.new()
+	t.gradient=g
+	t.fill=GradientTexture2D.FILL_RADIAL
+	t.fill_from=Vector2(.5,.5)
+	t.fill_to=Vector2(1.0,.5)
+	t.width=px
+	t.height=px
+	return t
+
+func make_theme() -> Theme:
+	var t=Theme.new()
+	t.default_font_size=19
+	var f=ui_font(500)
+	if f:t.default_font=f
+	var bf=ui_font(650)
+	if bf:t.set_font("font","Button",bf)
+	t.set_color("font_color","Label",Color("#f6f1e3"))
+	t.set_stylebox("normal","Button",style(Color("#2f5d5a")))
+	t.set_stylebox("hover","Button",style(Color("#44806f")))
+	t.set_stylebox("pressed","Button",style(Color("#b08242")))
+	t.set_stylebox("disabled","Button",style(Color("#2a3a40aa")))
+	t.set_stylebox("focus","Button",StyleBoxEmpty.new())
+	t.set_color("font_color","Button",Color("#fff6e0"))
+	t.set_color("font_hover_color","Button",Color.WHITE)
+	t.set_color("font_pressed_color","Button",Color("#2a1c0c"))
+	t.set_color("font_disabled_color","Button",Color("#8fa0a0"))
+	t.set_color("icon_pressed_color","Button",Color("#2a1c0c"))
+	t.set_constant("h_separation","Button",8)
+	t.set_stylebox("panel","PanelContainer",style(Color("#193341f5")))
+	var line=StyleBoxLine.new()
+	line.color=Color(.62,.86,.78,.28)
+	line.thickness=2
+	t.set_stylebox("separator","HSeparator",line)
+	t.set_constant("separation","HSeparator",14)
+	var rail=StyleBoxFlat.new()
+	rail.bg_color=Color("#0e1f28")
+	rail.set_corner_radius_all(6)
+	rail.content_margin_top=5
+	rail.content_margin_bottom=5
+	t.set_stylebox("slider","HSlider",rail)
+	var fill=StyleBoxFlat.new()
+	fill.bg_color=Color("#e0a94f")
+	fill.set_corner_radius_all(6)
+	t.set_stylebox("grabber_area","HSlider",fill)
+	var fill_hi=fill.duplicate()
+	fill_hi.bg_color=Color("#f2c56f")
+	t.set_stylebox("grabber_area_highlight","HSlider",fill_hi)
+	var knob=glow_texture(Color("#ffe3a8"),.82,36)
+	t.set_icon("grabber","HSlider",knob)
+	t.set_icon("grabber_highlight","HSlider",knob)
+	t.set_icon("grabber_disabled","HSlider",knob)
+	return t
+
+func press_pop(b: Button,down: bool):
+	if not is_instance_valid(b):return
+	b.pivot_offset=b.size/2
+	var tw=b.create_tween()
+	tw.tween_property(b,"scale",Vector2(.95,.95) if down else Vector2.ONE,.07)
+
+func button(parent: Node,text: String,cb: Callable) -> Button:
 	var b=Button.new()
 	b.text=text
-	b.custom_minimum_size=Vector2(128,43)
-	b.add_theme_stylebox_override("normal",style(Color("#315e5b")))
-	b.add_theme_stylebox_override("hover",style(Color("#487e70")))
-	b.add_theme_stylebox_override("pressed",style(Color("#b08242")))
+	b.custom_minimum_size=Vector2(128,52 if parent.get_parent() is ScrollContainer and parent!=menu else 42)
+	b.focus_mode=Control.FOCUS_NONE
+	var key=text.strip_edges()
+	if UI_ICONS.has(key):
+		var p="res://assets/ui/icons/%s.svg"%UI_ICONS[key]
+		if ResourceLoader.exists(p):
+			b.icon=load(p)
+			b.expand_icon=true
+			b.add_theme_constant_override("icon_max_width",24)
+	b.button_down.connect(func():press_pop(b,true))
+	b.button_up.connect(func():press_pop(b,false))
+	b.add_theme_stylebox_override("normal",glass(Color("#315951e1")))
+	b.add_theme_stylebox_override("hover",glass(Color("#497f72e9")))
+	b.add_theme_stylebox_override("pressed",glass(Color("#478878")))
 	b.pressed.connect(cb)
 	parent.add_child(b)
+	return b
+
+func section_label(text: String):
+	var l=Label.new()
+	l.text=text
+	l.add_theme_font_size_override("font_size",16)
+	l.add_theme_color_override("font_color",Color("#8fd6bd"))
+	menu.add_child(l)
+
+func info_label(text: String,size: int=18,color: Color=Color("#e8e2d0")):
+	var l=Label.new()
+	l.text=text
+	l.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	l.custom_minimum_size=Vector2(430,0)
+	l.add_theme_font_size_override("font_size",size)
+	l.add_theme_color_override("font_color",color)
+	menu.add_child(l)
 
 func open_menu(title: String):
 	for n in menu.get_children():
@@ -938,34 +1201,258 @@ func open_menu(title: String):
 		n.queue_free()
 	var l=Label.new()
 	l.text=title
-	l.add_theme_font_size_override("font_size",28)
+	l.add_theme_font_size_override("font_size",30)
+	l.add_theme_color_override("font_color",Color("#ffe3a8"))
 	menu.add_child(l)
-	panel.show()
+	if title!="PILIH KARAKTER":menu.add_child(HSeparator.new())
+	if not panel.visible or menu_closing:
+		menu_closing=false
+		if menu_tween and menu_tween.is_valid():menu_tween.kill()
+		panel.show()
+		menu_dim.show()
+		if DisplayServer.get_name()!="headless":
+			panel.pivot_offset=panel.size/2
+			panel.modulate.a=0.0
+			panel.scale=Vector2(.94,.94)
+			menu_dim.modulate.a=0.0
+			menu_tween=create_tween().set_parallel(true)
+			menu_tween.tween_property(panel,"modulate:a",1.0,.16)
+			menu_tween.tween_property(panel,"scale",Vector2.ONE,.2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+			menu_tween.tween_property(menu_dim,"modulate:a",1.0,.16)
 	var sc=menu.get_parent() as ScrollContainer
-	if sc:sc.scroll_vertical=0
+	if sc:sc.set_deferred("scroll_vertical",0)
+	touch_menu.reset()
 	pause_game=true
 
 func close_menu():
+	touch_menu.reset()
+	pause_game=title_active
+	if not panel.visible or menu_closing:return
+	if menu_tween and menu_tween.is_valid():menu_tween.kill()
+	if DisplayServer.get_name()=="headless":
+		panel.hide()
+		menu_dim.hide()
+		return
+	menu_closing=true
+	menu_tween=create_tween().set_parallel(true)
+	menu_tween.tween_property(panel,"modulate:a",0.0,.12)
+	menu_tween.tween_property(menu_dim,"modulate:a",0.0,.12)
+	menu_tween.chain().tween_callback(finish_close_menu)
+
+func finish_close_menu():
+	if not menu_closing:return
+	menu_closing=false
 	panel.hide()
-	pause_game=false
+	menu_dim.hide()
+	panel.modulate.a=1.0
+	panel.scale=Vector2.ONE
+
+func setup_audio_buses():
+	for n in ["Music","SFX"]:
+		if AudioServer.get_bus_index(n)<0:
+			AudioServer.add_bus()
+			AudioServer.set_bus_name(AudioServer.bus_count-1,n)
+
+func apply_volumes():
+	var mi=AudioServer.get_bus_index("Music")
+	if mi>=0:
+		AudioServer.set_bus_volume_db(mi,linear_to_db(maxf(music_vol,.0001)))
+		AudioServer.set_bus_mute(mi,music_vol<=.001)
+	var si=AudioServer.get_bus_index("SFX")
+	if si>=0:
+		AudioServer.set_bus_volume_db(si,linear_to_db(maxf(sfx_vol,.0001)))
+		AudioServer.set_bus_mute(si,sfx_vol<=.001)
+
+func volume_row(title: String,value: float,cb: Callable):
+	var l=Label.new()
+	l.text="%s  %d%%"%[title,int(round(value*100.0))]
+	menu.add_child(l)
+	var sl=HSlider.new()
+	sl.min_value=0.0
+	sl.max_value=1.0
+	sl.step=.05
+	sl.value=value
+	sl.custom_minimum_size=Vector2(0,36)
+	sl.value_changed.connect(func(v):volume_moved(v,l,title,cb))
+	sl.drag_ended.connect(func(_c):save_game())
+	menu.add_child(sl)
+
+func volume_moved(v: float,l: Label,title: String,cb: Callable):
+	cb.call(v)
+	apply_volumes()
+	l.text="%s  %d%%"%[title,int(round(v*100.0))]
 
 func show_settings():
 	open_menu("PENGATURAN")
+	section_label("GRAFIS")
 	button(menu,"Grafis: "+["Low","Medium","High","Ultra","Ultra+"][quality],func(): quality=(quality+1)%5; update_quality(); show_settings())
 	button(menu,"Bloom: "+("ON" if bloom_on else "OFF"),func(): bloom_on=not bloom_on; update_quality(); show_settings())
 	button(menu,"Intensitas glow: %.1f"%bloom_intensity,func(): bloom_intensity=1.0 if bloom_intensity>=2.5 else bloom_intensity+.5; update_quality(); show_settings())
+	section_label("SUARA")
 	button(menu,"Musik: "+("ON" if music_on else "OFF"),toggle_music)
 	button(menu,"Efek suara: "+("ON" if sfx_on else "OFF"),func(): sfx_on=not sfx_on; show_settings())
-	button(menu,"Versi 1.8.0",tap_version)
+	volume_row("Volume musik",music_vol,func(v):music_vol=v)
+	volume_row("Volume efek",sfx_vol,func(v):sfx_vol=v)
+	section_label("LAINNYA")
+	button(menu,"Menu Utama",func():close_menu();show_title())
+	button(menu,"Kredit & Lisensi",show_credits)
+	button(menu,"Versi 1.9.5",tap_version)
 	if unlocked:
 		button(menu,"AI Autopilot: "+("ON" if ai else "OFF"),func(): ai=not ai; show_settings())
 		button(menu,"Strategi AI: "+["Seimbang","Profit","Panen","Guardian","Progress","Peternak","Sosial","Explorer","Ultimate"][ai_mode],func(): ai_mode=(ai_mode+1)%9; show_settings())
 	button(menu,"Kembali",close_menu)
 
+func show_credits():
+	open_menu("KREDIT & LISENSI")
+	info_label("Glowstead: Enchanted Farm",22,Color("#ffe3a8"))
+	info_label("Karakter petualang: KayKit Adventurers Pack oleh Kay Lousberg (CC0).")
+	info_label("Bramble, pohon, semak, batu, koin dan lebah: Quaternius Ultimate Platformer Pack (CC0).")
+	info_label("Font Fredoka: The Fredoka Project Authors (SIL Open Font License 1.1).")
+	info_label("Ikon antarmuka: Material Design Icons oleh Google (Apache License 2.0).")
+	info_label("Dunia, musik dan efek suara dibuat khusus untuk Glowstead.")
+	info_label("Bestiary: Quaternius, Kay Lousberg (KayKit), br-n518, Gobkit dan Left It Running (CC0).")
+	info_label("Ratu Laba-laba: Spider – Low Poly – Animated oleh RetroVandal / Psionic Games (CC BY 4.0), diadaptasi untuk Glowstead.")
+	info_label("Rincian sumber dan modifikasi: assets/bestiary/CREDITS.txt.")
+	info_label("Rumah dan kincir: Quaternius. Pilar: KayKit. Air terjun: Pixor. Ketiganya CC0.")
+	info_label("Hunter dan Fire Dragon: lihat assets/crossover/CREDITS.txt.")
+	button(menu,"Kembali",show_settings)
+
+func show_title():
+	if (DisplayServer.get_name()=="headless" and not allow_title_headless) or not is_instance_valid(hud_root) or is_instance_valid(title_layer):return
+	title_active=true
+	pause_game=true
+	hud_hidden_state.clear()
+	for c in hud_root.get_children():
+		if c==panel or c==menu_dim:continue
+		if c is CanvasItem:
+			hud_hidden_state[c]=c.visible
+			c.visible=false
+	if is_instance_valid(photo_button):
+		hud_hidden_state[photo_button]=photo_button.visible
+		photo_button.visible=false
+	title_layer=Control.new()
+	title_layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	title_layer.mouse_filter=Control.MOUSE_FILTER_STOP
+	title_layer.z_index=40
+	hud_root.add_child(title_layer)
+	var scrim=TextureRect.new()
+	scrim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	scrim.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+	scrim.stretch_mode=TextureRect.STRETCH_SCALE
+	scrim.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	var sg=Gradient.new()
+	sg.offsets=PackedFloat32Array([0.0,.50,1.0])
+	sg.colors=PackedColorArray([Color(.03,.07,.10,.97),Color(.04,.09,.13,.86),Color(.04,.09,.13,.10)])
+	var st=GradientTexture2D.new()
+	st.gradient=sg
+	st.fill_from=Vector2(0,.5)
+	st.fill_to=Vector2(1,.5)
+	st.width=256
+	st.height=8
+	scrim.texture=st
+	title_layer.add_child(scrim)
+	var fx=CPUParticles2D.new()
+	fx.position=Vector2(640,380)
+	fx.amount=36
+	fx.lifetime=8.0
+	fx.preprocess=8.0
+	fx.texture=glow_texture(Color("#ffe9a8"),.05,32)
+	fx.emission_shape=CPUParticles2D.EMISSION_SHAPE_RECTANGLE
+	fx.emission_rect_extents=Vector2(640,340)
+	fx.direction=Vector2(0,-1)
+	fx.spread=40.0
+	fx.gravity=Vector2.ZERO
+	fx.initial_velocity_min=6.0
+	fx.initial_velocity_max=24.0
+	fx.scale_amount_min=.15
+	fx.scale_amount_max=.45
+	var ramp=Gradient.new()
+	ramp.offsets=PackedFloat32Array([0.0,.2,.8,1.0])
+	ramp.colors=PackedColorArray([Color(1,1,1,0),Color(1,1,1,.9),Color(1,1,1,.9),Color(1,1,1,0)])
+	fx.color_ramp=ramp
+	title_layer.add_child(fx)
+	if is_instance_valid(portrait) and portrait.texture:
+		var pr=TextureRect.new()
+		pr.texture=portrait.texture
+		pr.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+		pr.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		pr.custom_minimum_size=Vector2(340,380)
+		pr.size=Vector2(340,380)
+		pr.position=Vector2(820,170)
+		pr.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		title_layer.add_child(pr)
+		var bob=pr.create_tween().set_loops()
+		bob.tween_property(pr,"position:y",156.0,2.2).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		bob.tween_property(pr,"position:y",170.0,2.2).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	var col=VBoxContainer.new()
+	col.position=Vector2(96,120)
+	col.custom_minimum_size=Vector2(420,0)
+	col.add_theme_constant_override("separation",12)
+	title_layer.add_child(col)
+	var t1=Label.new()
+	t1.text="GLOWSTEAD"
+	t1.add_theme_font_size_override("font_size",88)
+	t1.add_theme_color_override("font_color",Color("#ffe2a6"))
+	t1.add_theme_color_override("font_outline_color",Color("#3a2410"))
+	t1.add_theme_constant_override("outline_size",10)
+	t1.add_theme_color_override("font_shadow_color",Color(0,0,0,.45))
+	t1.add_theme_constant_override("shadow_offset_y",5)
+	col.add_child(t1)
+	var t2=Label.new()
+	t2.text="Enchanted Farm"
+	t2.add_theme_font_size_override("font_size",32)
+	t2.add_theme_color_override("font_color",Color("#9fe3c8"))
+	t2.add_theme_color_override("font_outline_color",Color("#10241f"))
+	t2.add_theme_constant_override("outline_size",6)
+	col.add_child(t2)
+	var gap=Control.new()
+	gap.custom_minimum_size=Vector2(0,26)
+	col.add_child(gap)
+	var items: Array=[t1,t2]
+	var has_save=FileAccess.file_exists(storage)
+	var specs=[[("LANJUTKAN" if has_save else "MULAI BERMAIN"),hide_title],["PENGATURAN",show_settings],["KREDIT",show_credits],["KELUAR",func():get_tree().quit()]]
+	for sp in specs:
+		var b=button(col,sp[0],sp[1])
+		b.custom_minimum_size=Vector2(380,60)
+		b.add_theme_font_size_override("font_size",24)
+		items.append(b)
+	var ver=Label.new()
+	ver.text="v1.9.5"
+	ver.position=Vector2(26,680)
+	ver.modulate=Color(1,1,1,.55)
+	title_layer.add_child(ver)
+	var idx=0
+	for it in items:
+		it.modulate.a=0.0
+		var tw=it.create_tween()
+		tw.tween_interval(.07*idx)
+		tw.tween_property(it,"modulate:a",1.0,.35)
+		idx+=1
+	var pulse=t1.create_tween().set_loops()
+	pulse.tween_property(t1,"self_modulate",Color(1.25,1.12,.9),1.6).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	pulse.tween_property(t1,"self_modulate",Color.WHITE,1.6).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+
+func hide_title():
+	if not is_instance_valid(title_layer):return
+	var tl=title_layer
+	title_layer=null
+	title_active=false
+	for c in hud_hidden_state.keys():
+		if is_instance_valid(c):c.visible=hud_hidden_state[c]
+	hud_hidden_state.clear()
+	apply_hud_folds()
+	pause_game=panel.visible
+	tl.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	var tw=tl.create_tween()
+	tw.tween_property(tl,"modulate:a",0.0,.3)
+	tw.tween_callback(tl.queue_free)
+
 func toggle_music():
 	music_on=not music_on
 	if music_on: music.play()
-	else: music.stop()
+	else:
+		music.stop()
+		if is_instance_valid(dragon_music): dragon_music.stop()
 	show_settings()
 
 func tap_version():
@@ -1074,12 +1561,16 @@ func _unhandled_input(event):
 		if event.pressed:
 			touch_points[event.index] = event.position
 			touch_starts[event.index] = event.position
+			if touch_points.size()==1:decor_drag_select(event.position,event.index)
 			if touch_points.size() >= 2:
+				decor_drag_cancel()
 				touch_pinched = true
 				var keys = touch_points.keys()
 				pinch_distance = touch_points[keys[0]].distance_to(touch_points[keys[1]])
 		else:
-			if touch_points.has(event.index) and not touch_pinched and not touch_dragged and event.position.distance_to(touch_starts[event.index]) < 20.0:
+			if decor_dragging and decor_pointer_id==event.index and not touch_pinched:
+				decor_drag_finish(event.position)
+			elif touch_points.has(event.index) and not touch_pinched and not touch_dragged and event.position.distance_to(touch_starts[event.index]) < 20.0:
 				handle_tap(event.position)
 			clear_touch(event.index)
 		get_viewport().set_input_as_handled()
@@ -1095,7 +1586,7 @@ func _unhandled_input(event):
 			touch_pinched = true
 		elif not touch_pinched and (touch_dragged or event.position.distance_to(touch_starts[event.index])>12):
 			touch_dragged=true
-			drag_motion(previous,event.position)
+			if not decor_drag_step(event.position):drag_motion(previous,event.position)
 		get_viewport().set_input_as_handled()
 		return
 	if event is InputEventMouseButton and event.device != InputEvent.DEVICE_ID_EMULATION:
@@ -1106,14 +1597,16 @@ func _unhandled_input(event):
 				mouse_down=true
 				mouse_dragged=false
 				mouse_start=event.position
+				decor_drag_select(event.position,-1)
 			else:
-				if mouse_down and not mouse_dragged:handle_tap(event.position)
+				if mouse_down and decor_dragging:decor_drag_finish(event.position)
+				elif mouse_down and not mouse_dragged:handle_tap(event.position)
 				mouse_down=false
 		get_viewport().set_input_as_handled()
 	elif event is InputEventMouseMotion and mouse_down and event.device != InputEvent.DEVICE_ID_EMULATION:
 		if mouse_dragged or event.position.distance_to(mouse_start)>12:
 			mouse_dragged=true
-			drag_motion(event.position-event.relative,event.position)
+			if not decor_drag_step(event.position):drag_motion(event.position-event.relative,event.position)
 		get_viewport().set_input_as_handled()
 
 func handle_tap(pos: Vector2):
@@ -1171,8 +1664,8 @@ func world_tap(pos: Vector2):
 		return
 	for w in workshop_nodes:
 		if hit.distance_to(workshop_nodes[w].position)<.8:show_workshop(int(w));return
-	if hit.x>7.9 and hit.x<11.3 and hit.z>-4.8 and hit.z<2.8:
-		order("fish",-1,Vector3(8,0,hit.z))
+	if hit.x>7.6 and absf(hit.x-farm_river_x(hit.z))<2.0 and hit.z>-8.0 and hit.z<8.0 and absf(hit.z-3.8)>1.0:
+		order("fish",-1,Vector3(8.0 if hit.z>=5.6 else 7.35,0,clampf(hit.z,-7.8,8.0)))
 		return
 	for i in range(enemies.size()):
 		var d=hit.distance_to(enemies[i].node.position)
@@ -1332,7 +1825,9 @@ func strike(id: int,pet: bool=false):
 		make_slash(e.node.position)
 		set_mood("focus",.85)
 		play_anim("1H_Ranged_Shoot" if weapon_index==3 else ("Spellcast_Shoot" if weapon_index==2 else "1H_Melee_Attack_Chop"))
-		if weapon_index==2 or weapon_index==3:launch_projectile(e.node.position)
+		if weapon_index==2 or weapon_index==3:
+			if raid.active:raid.trail(player.position+Vector3(0,1.1,0),e.node.position+Vector3(0,1.0,0),weapon_color())
+			else:launch_projectile(e.node.position)
 		play_sfx(attack_sound)
 		stamina=maxf(0,stamina-1)
 	if e.hp<=0:
@@ -1343,12 +1838,13 @@ func strike(id: int,pet: bool=false):
 		anim.tween_property(defeated,"scale",Vector3.ZERO,.24).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
 		anim.tween_callback(defeated.queue_free)
 		enemies.remove_at(id)
-		kills+=1
-		coins+=12+level*2+(35 if e.elite or e.boss else 0)
-		award(8+(15 if e.boss else 0))
+		if not e.get("raider",false):
+			kills+=1
+			coins+=12+level*2+(35 if e.elite or e.boss else 0)
+			award(8+(15 if e.boss else 0))
 		play_sfx(death_sound)
 		say(e.name+" dikalahkan!")
-		if e.boss or e.elite or rng.randf()<.55:spawn_crate(pos,3 if e.boss else -1)
+		if not e.get("raider",false) and (e.boss or e.elite or rng.randf()<.55):spawn_crate(pos,3 if e.boss else -1)
 		if target==id and action=="enemy":
 			moving=false
 			action=""
@@ -1434,7 +1930,7 @@ func ai_decide():
 	if estate<2 and land>=4 and coins>estate_price()+120 and ai_mode==4:
 		buy_estate();return
 	if ai_mode==1 and fish<level*2 and rng.randf()<.035:
-		order("fish",-1,Vector3(8,0,-1));return
+		order("fish",-1,Vector3(7.35,0,-1));return
 	if land<4 and coins>land*110+60 and level>=land*3:upgrade("land");return
 	var best=-1
 	var best_score=-10000.0
@@ -1458,11 +1954,19 @@ func ai_decide():
 
 func _process(delta):
 	update_zoom_camera(delta)
-	if is_instance_valid(adventure) and adventure.active():adventure.tick(delta);return
+	if is_instance_valid(adventure) and adventure.active():
+		if raid.active:raid.finish("Bencana dihentikan karena meninggalkan kebun.",false)
+		adventure.tick(delta)
+		update_village_audio(delta)
+		mix_dragon_audio(delta)
+		update_portrait(delta)
+		return
+	mix_dragon_audio(delta)
 	if pause_game:
 		update_portrait(delta)
 		return
 	clock+=delta
+	raid.tick(delta)
 	update_village(delta)
 	update_village_audio(delta)
 	update_portrait(delta)
@@ -1476,7 +1980,7 @@ func _process(delta):
 	if crate_clock>32:
 		crate_clock=0
 		spawn_crate()
-	if event_clock>55:
+	if event_clock>55 and not raid.active:
 		event_clock=0
 		var event=rng.randi_range(0,3)
 		if event==0:
@@ -1528,16 +2032,7 @@ func _process(delta):
 			a.node.position=a.node.position.move_toward(a.goal,delta*(.8 if int(a.kind)>=5 else .55))
 			a.model.rotation.y=atan2(diff.x,diff.z)
 			a.model.position.y=abs(sin(clock*8))*.05
-	if is_instance_valid(dragon):
-		var pet_pos=player.position+Vector3(1.15,.6+.17*sin(clock*4),.65)
-		dragon.position=dragon.position.move_toward(pet_pos,delta*4)
-		dragon_clock+=delta
-		if dragon_clock>2.5 and enemies.size()>0:
-			dragon_clock=0
-			for i in range(enemies.size()):
-				if dragon.position.distance_to(enemies[i].node.position)<4:
-					strike(i,true)
-					break
+	update_companion(delta)
 	var daylight=(sin(clock*.035-0.9)+1.0)*.5
 	sun.light_energy=(.18+daylight*2.15)*(.65 if rain_time>0 else 1.0)+lightning_time*22
 	moon.light_energy=.35+(1-daylight)*.9
@@ -1557,10 +2052,14 @@ func _process(delta):
 		var f=particles[i]
 		f[0].position=f[1]+Vector3(sin(clock*.8+f[2])*.45,cos(clock*.7+f[2])*.3,sin(clock*.63+f[2])*.4)
 	enemy_clock+=delta
-	if enemy_clock>max(5,15-level*.12):
+	if enemy_clock>max(5,15-level*.12) and not raid.active:
 		enemy_clock=0
 		spawn_enemy()
 	for e in enemies:
+		if e.get("raider",false):
+			raid.enemy_tick(e,delta)
+			continue
+		if raid.active:continue
 		e.timer+=delta
 		var n=e.node
 		var dest=player.position if n.position.distance_to(player.position)<4.5 else Vector3(0,0,-2)
@@ -1619,7 +2118,7 @@ func save_game():
 		animal_save.append({"name":a1.name,"kind":a1.kind,"hunger":a1.hunger,"happy":a1.happy,"health":a1.health,"age":a1.age,"ready":a1.ready})
 	var f=FileAccess.open(storage+".tmp",FileAccess.WRITE)
 	if not f:return
-	f.store_string(JSON.stringify({"coins":coins,"level":level,"xp":xp,"harvests":harvests,"tool":tool_grade,"barn":barn,"land":land,"inventory":inventory,"quality":quality,"ai":ai,"unlocked":unlocked,"mode":ai_mode,"bloom":bloom_on,"intensity":bloom_intensity,"music":music_on,"sfx":sfx_on,"auto_sell":auto_sell,"zoom":zoom_factor,"hp":hp,"kills":kills,"crystals":crystals,"fertilizer":fertilizer,"dragon":dragon_owned,"fish":fish,"products":farm_products,"skill_points":skill_points,"combat_skill":combat_skill,"farm_skill":farm_skill,"decorated":decorated,"last_saved":Time.get_unix_time_from_system(),"hero":hero_index,"weapon":weapon_index,"weapon_levels":weapon_levels,"element":weapon_element,"estate":estate,"rod":rod_level,"fish_collection":fish_collection,"plots":a,"selected":selected,"village_day":village_day,"day_elapsed":day_elapsed,"friendship":friendship,"quests":quest_days,"decor_data":decor_data,"animals":animal_save,"workshops":workshop_levels,"production":production,"goods":goods_stock,"market_day":market_day,"market_seed":market_seed,"market_amount":market_amount,"market_claimed":market_claimed,"auction_day":auction_day,"house_level":house_level,"daily_catch":daily_catch,"festival_claimed":festival_claimed,"adventure":adventure.data() if is_instance_valid(adventure) else adventure_save}))
+	f.store_string(JSON.stringify({"coins":coins,"level":level,"xp":xp,"harvests":harvests,"tool":tool_grade,"barn":barn,"land":land,"inventory":inventory,"quality":quality,"ai":ai,"unlocked":unlocked,"mode":ai_mode,"bloom":bloom_on,"intensity":bloom_intensity,"music":music_on,"sfx":sfx_on,"mvol":music_vol,"svol":sfx_vol,"auto_sell":auto_sell,"zoom":zoom_factor,"hp":hp,"kills":kills,"crystals":crystals,"fertilizer":fertilizer,"dragon":dragon_owned,"companion_kind":companion_kind,"fish":fish,"products":farm_products,"skill_points":skill_points,"combat_skill":combat_skill,"farm_skill":farm_skill,"decorated":decorated,"last_saved":Time.get_unix_time_from_system(),"hero":hero_index,"weapon":weapon_index,"weapon_levels":weapon_levels,"element":weapon_element,"estate":estate,"rod":rod_level,"fish_collection":fish_collection,"plots":a,"selected":selected,"village_day":village_day,"day_elapsed":day_elapsed,"friendship":friendship,"quests":quest_days,"decor_data":decor_data,"animals":animal_save,"workshops":workshop_levels,"production":production,"goods":goods_stock,"market_day":market_day,"market_seed":market_seed,"market_amount":market_amount,"market_claimed":market_claimed,"auction_day":auction_day,"house_level":house_level,"daily_catch":daily_catch,"festival_claimed":festival_claimed,"adventure":adventure.data() if is_instance_valid(adventure) else adventure_save}))
 	f.flush()
 	f.close()
 	if FileAccess.file_exists(storage):
@@ -1639,13 +2138,13 @@ func load_game():
 	coins=int(d.get("coins",80));level=int(d.get("level",1));xp=int(d.get("xp",0));harvests=int(d.get("harvests",0))
 	tool_grade=int(d.get("tool",1));barn=int(d.get("barn",1));land=int(d.get("land",1))
 	inventory=d.get("inventory",[0,0,0,0,0]);quality=int(d.get("quality",2));ai=d.get("ai",false);unlocked=d.get("unlocked",false);ai_mode=int(d.get("mode",0))
-	bloom_on=d.get("bloom",true);bloom_intensity=float(d.get("intensity",1.5));music_on=d.get("music",true);sfx_on=d.get("sfx",true);auto_sell=d.get("auto_sell",false)
+	bloom_on=d.get("bloom",true);bloom_intensity=float(d.get("intensity",1.5));music_on=d.get("music",true);sfx_on=d.get("sfx",true);music_vol=clampf(float(d.get("mvol",.8)),0.0,1.0);sfx_vol=clampf(float(d.get("svol",.9)),0.0,1.0);auto_sell=d.get("auto_sell",false)
 	zoom_factor=clampf(float(d.get("zoom",1.0)), MIN_ZOOM, MAX_ZOOM)
 	hp=float(d.get("hp",100))
-	kills=int(d.get("kills",0));crystals=int(d.get("crystals",0));fertilizer=int(d.get("fertilizer",0));dragon_owned=d.get("dragon",false)
+	kills=int(d.get("kills",0));crystals=int(d.get("crystals",0));fertilizer=int(d.get("fertilizer",0));dragon_owned=d.get("dragon",false);companion_kind=clampi(int(d.get("companion_kind",0)),0,COMPANIONS.size()-1)
 	fish=int(d.get("fish",0));farm_products=int(d.get("products",0));skill_points=int(d.get("skill_points",0));combat_skill=int(d.get("combat_skill",0));farm_skill=int(d.get("farm_skill",0));decorated=d.get("decorated",false)
 	offline_seconds=clampf(Time.get_unix_time_from_system()-float(d.get("last_saved",Time.get_unix_time_from_system())),0,3600)
-	hero_index=clampi(int(d.get("hero",6)),0,6)
+	hero_index=clampi(int(d.get("hero",6)),0,CHAR_NAMES.size()-1)
 	weapon_index=clampi(int(d.get("weapon",0)),0,5)
 	weapon_levels=d.get("weapon_levels",[maxi(1,tool_grade),1,1,1,1,1])
 	weapon_element=clampi(int(d.get("element",0)),0,4)
@@ -1761,6 +2260,19 @@ func create_dragon():
 	dragon=Node3D.new()
 	add_child(dragon)
 	dragon.position=player.position+Vector3(1.2,.6,0)
+	companion_rig={}
+	if companion_kind==1 or companion_kind==2:
+		var body=Node3D.new()
+		dragon.add_child(body)
+		var k:int=6 if companion_kind==1 else 8
+		companion_rig=MONSTERS.build(self,body,k,false)
+		body.scale=Vector3.ONE*.65
+		if companion_rig.is_empty():
+			ball(body,Vector3(0,.45,0),Vector3(.75,.6,.8),COMPANION_COLORS[companion_kind],.7)
+		else:
+			companion_rig.merge({"kind":k,"state":"","moving":false,"windup":0.0})
+		make_label(dragon,COMPANIONS[companion_kind],Vector3(0,1.05,0),COMPANION_COLORS[companion_kind],24)
+		return
 	var col=Color("#82e5be")
 	ball(dragon,Vector3(0,.36,-.1),Vector3(.56,.49,.68),col,.12)
 	ball(dragon,Vector3(0,.65,.29),Vector3(.48,.46,.44),col,.18)
@@ -1772,6 +2284,82 @@ func create_dragon():
 	tube(dragon,Vector3(0,.34,-.55),.03,.11,.43,col,.4).rotation_degrees.x=-65
 	make_label(dragon,"MINI DRAGON",Vector3(0,1.23,0),Color("#e1ffbb"),24)
 
+func show_companions():
+	open_menu("SAHABAT PETUALANG")
+	if not dragon_owned:
+		button(menu,"Buka sahabat: 12 kristal",func():hatch_dragon();show_companions())
+	else:
+		var desc=["Api • damage tambahan","Jaring • menahan monster","Roh • memulihkan HP"]
+		for i in range(COMPANIONS.size()):
+			button(menu,("%s%s • %s"%["✓ " if companion_kind==i else "",COMPANIONS[i],desc[i]]),func():select_companion(i);show_companions())
+	button(menu,"Kembali",show_activities)
+
+func select_companion(i:int):
+	if not dragon_owned:return
+	companion_kind=clampi(i,0,COMPANIONS.size()-1)
+	if is_instance_valid(dragon):
+		dragon.hide()
+		dragon.queue_free()
+		dragon=null
+	create_dragon()
+	dragon_clock=0.0
+	companion_support=0.0
+	say(COMPANIONS[companion_kind]+" bergabung!")
+	save_game()
+
+func update_companion(delta:float,expedition=null):
+	if not is_instance_valid(dragon):return
+	dragon_clock+=delta
+	companion_support+=delta
+	var goal=player.position+Vector3(1.05,0,.75)
+	var target_id:int=-1
+	var nearest:float=6.0
+	var targets:Array=enemies if expedition==null else expedition.creatures
+	for i in range(targets.size()):
+		var e=targets[i]
+		var dist:float=player.position.distance_to(e.node.position)
+		if dist<nearest and (expedition==null or not expedition.dungeon.active or expedition.dungeon.line_clear(player.position,e.node.position)):
+			nearest=dist
+			target_id=i
+	if target_id>=0:
+		var enemy:Vector3=targets[target_id].node.position
+		goal=enemy+(player.position-enemy).normalized()*1.5
+	if expedition!=null:
+		if expedition.is_water(goal.x,goal.z) and not expedition.bridge_at(goal.z):goal=player.position
+		goal.y=expedition.walk_height(goal.x,goal.z)
+	elif absf(goal.x-farm_river_x(goal.z))<1.6:goal.x=7.5
+	goal.y+=0.0 if companion_kind==1 else .4+.12*sin(clock*4)
+	if dragon.position.distance_to(player.position)>8.5:dragon.position=player.position
+	var diff:Vector3=goal-dragon.position
+	if diff.length()>.08:
+		var step:Vector3=dragon.position.move_toward(goal,delta*5.5)
+		if expedition!=null and expedition.dungeon.active and not expedition.dungeon.line_clear(dragon.position,step):
+			step=player.position
+		dragon.position=step
+		if Vector2(diff.x,diff.z).length()>.1:dragon.rotation.y=lerp_angle(dragon.rotation.y,atan2(diff.x,diff.z),minf(1,delta*7))
+	if not companion_rig.is_empty():
+		companion_rig.moving=diff.length()>.25
+		companion_rig.windup=0.3 if dragon_clock<.3 else 0.0
+		MONSTERS.animate(companion_rig,clock,delta)
+	if target_id>=0 and dragon_clock>=2.7 and dragon.position.distance_to(targets[target_id].node.position)<3.8:
+		dragon_clock=0.0
+		if expedition!=null:expedition.attack_creature(target_id,false,true)
+		else:
+			if companion_kind==1:targets[target_id].speed=maxf(.35,targets[target_id].speed*.82)
+			strike(target_id,true)
+	elif target_id<0 and expedition==null and companion_support>9.0:
+		for p in plots:
+			if p.seed>=0 and not p.water and player.position.distance_to(p.node.position)<5:
+				p.water=true
+				companion_support=0.0
+				flash(p.node.position+Vector3(0,.4,0),Color("#9defff"),5)
+				break
+	if companion_kind==2 and hp<72 and companion_support>12:
+		hp=minf(100,hp+8)
+		companion_support=0.0
+		if expedition!=null:expedition.combat_fx(player.position,COMPANION_COLORS[2],false)
+		else:flash(player.position+Vector3(0,.7,0),COMPANION_COLORS[2],6)
+
 func fish_now():
 	fish+=1
 	coins+=rng.randi_range(7,16)
@@ -1782,16 +2370,28 @@ func fish_now():
 
 func show_activities():
 	open_menu("AKTIVITAS KEBUN")
+	button(menu,"MODE BENCANA • Penjaga Arus",show_riverguard)
+	button(menu,"GESER DEKORASI",func():begin_build(2))
 	button(menu,"Skill tempur +1 (%d poin)"%skill_points,func(): buy_skill("combat"); show_activities())
 	button(menu,"Skill tani +1 (%d poin)"%skill_points,func(): buy_skill("farm"); show_activities())
 	button(menu,"Craft pupuk: 2 kristal",func(): craft_fertilizer(); show_activities())
 	button(menu,"Gunakan pupuk (%d)"%fertilizer,func(): fertilize_all(); show_activities())
-	button(menu,"Telur naga: 12 kristal",func(): hatch_dragon(); show_activities())
+	button(menu,"SAHABAT • "+(COMPANIONS[companion_kind] if dragon_owned else "Buka telur"),show_companions)
 	button(menu,"Dekorasi kebun: 45 koin",func(): buy_decoration(); show_activities())
 	button(menu,"KOLEKSI IKAN / JORAN",show_fishing_shop)
 	button(menu,"JELAJAH DUNIA",func():adventure.show_map())
 	button(menu,"DESA & KREASI",show_village)
 	button(menu,"Kembali",close_menu)
+
+func show_riverguard():
+	open_menu("MODE BENCANA • PENJAGA ARUS")
+	info_label("Penyusup AI masuk dalam tiga gelombang dan menembaki pilar penjaga. Ketuk penyusup seperti saat melawan monster.")
+	info_label("Kerusakan pilar hanya berlaku selama mode ini. Tidak menghapus tanaman atau bangunan.")
+	if raid.active:
+		info_label("Gelombang %d/3 · %d detik tersisa"%[raid.wave,ceili(raid.left)])
+		button(menu,"Hentikan simulasi",func():raid.finish("Simulasi dihentikan.",false);close_menu())
+	else:button(menu,"Mulai mode bencana",raid.start)
+	button(menu,"Kembali",show_activities)
 
 func buy_skill(kind: String):
 	if skill_points<=0:say("Poin skill belum tersedia");return
@@ -1818,11 +2418,12 @@ func fertilize_all():
 	say("Tidak ada tanaman yang membutuhkan pupuk")
 
 func hatch_dragon():
-	if dragon_owned:say("Mini Dragon sudah dimiliki");return
+	if dragon_owned:say("Sahabat sudah dibuka");return
 	if crystals<12:say("Butuh 12 kristal");return
 	crystals-=12
 	dragon_owned=true
 	create_dragon()
+	save_game()
 	chime()
 
 func make_decoration():
@@ -1881,6 +2482,7 @@ func update_portrait(delta: float):
 		last_portrait=key
 		var path="res://assets/portraits/"+key+".svg"
 		if ResourceLoader.exists(path):portrait.texture=load(path)
+		elif hero_index==7:portrait.texture=load(HUNTER_BADGE)
 		mood_label.text=CHAR_NAMES[hero_index]+" • "+({"normal":"Tenang","happy":"Bahagia","sad":"Sedih","focus":"Fokus","tired":"Lelah","surprise":"Terkejut"}.get(expression,"Tenang"))
 	if is_instance_valid(portrait):
 		portrait.self_modulate=Color.WHITE.lerp(Color("#fff4c5"),.1+.1*sin(blink_clock*3))
@@ -1891,13 +2493,13 @@ func update_portrait(delta: float):
 
 func show_characters():
 	open_menu("PILIH KARAKTER")
-	for i in range(CHAR_NAMES.size()):
+	for i in [7,0,1,2,3,4,5,6]:
 		var b=Button.new()
-		b.text=CHAR_NAMES[i]+"  •  "+CHAR_ROLES[i]+("  ✓" if i==hero_index else "")
-		b.icon=load("res://assets/portraits/%d_normal.svg"%i)
+		b.text=("Hunter · Dragon Hunter" if i==7 else CHAR_NAMES[i]+"  •  "+CHAR_ROLES[i])+("  ✓" if i==hero_index else "")
+		b.icon=load(HUNTER_BADGE if i==7 else "res://assets/portraits/%d_normal.svg"%i)
 		b.expand_icon=true
-		b.custom_minimum_size=Vector2(400,57)
-		b.add_theme_stylebox_override("normal",style(Color("#315e5b")))
+		b.custom_minimum_size=Vector2(350,57)
+		b.add_theme_stylebox_override("normal",glass(Color("#417d69da") if i==hero_index else Color("#284b4ce5")))
 		b.pressed.connect(func():choose_hero(i);show_characters())
 		menu.add_child(b)
 	button(menu,"Kembali",close_menu)
@@ -1939,12 +2541,53 @@ func show_weapons():
 func weapon_color()->Color:
 	return [Color("#c3edff"),Color("#ff9b56"),Color("#74eaff"),Color("#cc9aff"),Color("#a6ef78")][weapon_element]
 
+var weapon_basis_main=Basis.IDENTITY
+var weapon_basis_bow=Basis.IDENTITY
+
+func weapon_orientation()->Basis:
+	return weapon_basis_bow if weapon_index==3 else weapon_basis_main
+
+func cache_weapon_orientation():
+	# Dihitung SEKALI dari pose Idle, lalu dipakai terus agar senjata tidak berubah arah saat animasi lain.
+	if not (weapon_mount is BoneAttachment3D):
+		weapon_basis_main=Basis(Vector3(0,0,1),deg_to_rad(-18))
+		weapon_basis_bow=weapon_basis_main
+		return
+	weapon_basis_main=compute_weapon_basis(Vector3(0,.78,.62).normalized())
+	weapon_basis_bow=compute_weapon_basis(Vector3(0,1,0))
+
+func compute_weapon_basis(want: Vector3)->Basis:
+	var rig=weapon_mount.get_parent() as Skeleton3D
+	if rig==null or not is_instance_valid(body) or not body.is_inside_tree():return Basis.IDENTITY
+	var idx=rig.find_bone(weapon_mount.bone_name)
+	if idx<0:return Basis.IDENTITY
+	if is_instance_valid(animator) and animator.has_animation("Idle"):
+		animator.play("Idle")
+		animator.advance(0.0)
+	var body_b=body.global_transform.basis.orthonormalized()
+	var pose_b=(rig.global_transform.basis*rig.get_bone_global_pose(idx).basis).orthonormalized()
+	var rel=body_b.inverse()*pose_b
+	var local_dir=rel.inverse()*want
+	var axis=Vector3.UP.cross(local_dir)
+	var r=Basis.IDENTITY
+	if axis.length()>.0001:
+		r=Basis(axis.normalized(),acos(clampf(Vector3.UP.dot(local_dir),-1.0,1.0)))
+	elif local_dir.y<0:
+		r=Basis(Vector3(1,0,0),PI)
+	# Putar mengelilingi sumbu senjata agar kepala senjata/sisi bermata menghadap ke depan.
+	var x_body=(rel*r).x.normalized()
+	var fwd=(Vector3(0,0,1)-want*want.dot(Vector3(0,0,1))).normalized()
+	var roll=x_body.signed_angle_to(fwd,want)
+	return r*Basis(Vector3.UP,roll)
+
 func make_weapon():
 	if not is_instance_valid(weapon_mount):return
-	if is_instance_valid(weapon_node):weapon_node.queue_free()
+	if is_instance_valid(weapon_node):
+		if weapon_node.get_parent():weapon_node.get_parent().remove_child(weapon_node)
+		weapon_node.queue_free()
 	weapon_node=Node3D.new()
 	weapon_mount.add_child(weapon_node)
-	weapon_node.rotation_degrees=Vector3(0,0,-18)
+	weapon_node.basis=weapon_orientation()
 	var color=weapon_color()
 	var power=.18+weapon_levels[weapon_index]*.12+(.8 if weapon_element>0 else 0)
 	if weapon_index==0 or weapon_index==5:
@@ -2042,39 +2685,124 @@ func show_expansions():
 	button(menu,"Kebun utama",func():camera_free=true;free_focus=Vector3(0,0,-.6);set_zoom(1.0);close_menu())
 	button(menu,"Kembali",close_menu)
 
+func farm_river_x(z:float)->float:
+	return 9.55+.42*sin(z*.48)+.22*sin(z*.19)
+
+func farm_river_mesh(width:float,height:float,water:bool)->MeshInstance3D:
+	var st=SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for r in range(45):
+		var z:float=-11.0+float(r)*.5
+		for j in range(9):
+			var t:float=float(j)/8.0
+			st.set_color(Color(sin(t*PI),0,0,1) if water else Color.WHITE)
+			st.set_uv(Vector2(t,z*.25))
+			st.add_vertex(Vector3(farm_river_x(z)+lerpf(-width,width,t),height,z))
+	for r in range(44):
+		for j in range(8):
+			var a:int=r*9+j
+			for id in [a,a+9,a+1,a+9,a+10,a+1]:st.add_index(id)
+	st.generate_normals()
+	var m=MeshInstance3D.new()
+	m.mesh=st.commit()
+	add_child(m)
+	return m
+
 func make_pond():
-	# Shallow elliptical pond with a timber pier, reeds, lilies and visible swimming fish.
-	var center=Vector3(9.5,0,-1)
-	var shore=tube(self,center+Vector3(0,.035,0),1.0,1.0,.10,Color("#c3b18b"))
-	shore.scale=Vector3(1.8,1,3.8)
-	var pool=tube(self,center+Vector3(0,.11,0),1,1,.07,Color("#247da8"),.22)
-	pool.scale=Vector3(1.58,1,3.55)
+	# A continuous, meandering creek reuses the expedition water shader.
+	var bank=farm_river_mesh(1.84,.095,false)
+	bank.name="RiverBanks"
+	bank.material_override=mat(Color("#c2b99c"))
+	var river=farm_river_mesh(1.40,.18,true)
+	river.name="FarmRiver"
+	var water=ShaderMaterial.new()
+	water.shader=load("res://assets/shaders/water.gdshader")
+	water.set_shader_parameter("flow_speed",.76)
+	water.set_shader_parameter("ripple_strength",.29)
+	water.set_shader_parameter("depth_mul",.83)
+	water.set_shader_parameter("shallow_color",Color("#5bc7b3"))
+	water.set_shader_parameter("deep_color",Color("#156286"))
+	river.material_override=water
+	river.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for i in range(22):
+		var z:float=-10.4+i*.96
+		if absf(z-3.8)<1.5 or absf(z+1)<1.45:continue
+		for side in [-1,1]:
+			var x:float=farm_river_x(z)+side*1.57
+			ball(self,Vector3(x,.18,z),Vector3(.42,.28,.57),Color("#9aa99b").lightened(rng.randf_range(-.08,.12)))
+			if i%2==0:
+				nature(self,"Grass_2",Vector3(x+side*.18,.12,z),.45,rng.randf()*TAU)
+			if i%3==0:
+				for k in range(3):
+					var dx:float=side*.28+float(k)*.12
+					tube(self,Vector3(x+dx,.33,z),.018,.035,.38,Color("#6c9d64"))
+					ball(self,Vector3(x+dx,.56,z),Vector3(.13,.12,.13),[Color("#f9c7d8"),Color("#fff0b8"),Color("#bfbcff")][k],.3)
+	# Two wooden piers and a bridge aligned with the village path.
+	for z in [-5.4,-1.0,6.9]:
+		for i in range(6):
+			box(self,Vector3(7.55+i*.21,.24,z),Vector3(.21,.16,.95),Color("#a8764d").lightened(i*.018))
+		for x in [7.65,8.62]:
+			for dz in [-.42,.42]:
+				tube(self,Vector3(x,.15,z+dz),.055,.08,.44,Color("#624b37"))
+	for i in range(18):
+		box(self,Vector3(7.25+i*.23,.26,3.8),Vector3(.24,.22,1.46),Color("#c39365").darkened((i%3)*.035))
+	for side in [-1,1]:
+		box(self,Vector3(9.2,.72,3.8+side*.64),Vector3(4.1,.10,.10),Color("#886345"))
+		for x in [7.35,8.6,9.85,11.1]:
+			tube(self,Vector3(x,.48,3.8+side*.64),.055,.07,.67,Color("#765238"))
+	# Upstream spring and short waterfall, away from the house and plots.
+	var wx:float=farm_river_x(-10.6)
+	var cliff_mount:=Node3D.new()
+	add_child(cliff_mount)
+	cliff_mount.position=Vector3(wx,0,-10.7)
+	var cliff:=CROSSOVER.fit(cliff_mount,RIVERGUARD.PATH+"waterfall-reference.glb",2.8,4.0)
+	if cliff:
+		cliff.name="SpringCliff"
+		for node in cliff.find_children("*","MeshInstance3D",true,false):
+			if String(node.name).to_lower().begins_with("pool"):node.hide()
+		CROSSOVER.clip(CROSSOVER.player(cliff),"Flow",true)
+		for side in [-1,1]:
+			var pedestal:=Node3D.new()
+			add_child(pedestal);pedestal.position=Vector3(wx+side*2.30,0,-9.95)
+			CROSSOVER.fit(pedestal,RIVERGUARD.PATH+"pillar.glb",1.78,.67)
+			ball(pedestal,Vector3(0,1.81,0),Vector3.ONE*.14,Color("#79fff0"),2.0)
+		var mill:=Node3D.new()
+		add_child(mill);mill.position=Vector3(16.2,0,-7.6)
+		var model:=CROSSOVER.fit(mill,RIVERGUARD.PATH+"mill.glb",3.35,3.0)
+		if model:mill_blades=model.find_child("Mill_Blades",true,false) as Node3D
+	for i in range(5 if not cliff else 0):
+		ball(self,Vector3(wx-1.45+i*.73,.7,-10.75),Vector3(.84,1.75,.85),Color("#7b958d"))
+	var falls=box(self,Vector3(wx,.87,-10.25),Vector3(2.15,1.5,.10),Color("#a3ebef"))
+	if cliff:falls.hide()
+	var fall_mat=ShaderMaterial.new()
+	fall_mat.shader=load("res://assets/shaders/waterfall.gdshader")
+	falls.material_override=fall_mat
+	falls.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	for i in range(12):
-		var a=i*TAU/12
-		var pos=center+Vector3(cos(a)*1.65,.16,sin(a)*3.63)
-		ball(self,pos,Vector3(.46,.27,.42),Color("#a0bbac"))
-	for i in range(5):
-		box(self,Vector3(7.67+i*.23,.22,-1.0),Vector3(.20,.12,1.05),Color("#9c6b4c"))
-	for i in range(7):
-		var pos=center+Vector3(rng.randf_range(-1.15,1.15),.17,rng.randf_range(-2.6,2.6))
-		tube(self,pos,.22,.23,.035,Color("#78b969"))
-		if i%2==0:ball(self,pos+Vector3(0,.08,0),Vector3(.16,.10,.16),Color("#f8a3cc"),.8)
+		var pos=Vector3(wx+rng.randf_range(-1.0,1.0),.24,-9.9+rng.randf_range(-.2,.55))
+		river_foam.append([ball(self,pos,Vector3(.16,.07,.25),Color("#ebffff"),.5),pos,i*.6])
 	for i in range(9):
-		water_ripples.append(box(self,Vector3(9.4,.168,-4+i*.74),Vector3(1.4,.008,.03),Color("#a4e7ef"),.5))
-	for i in range(5):
+		var z:float=-9.0+i*1.9
+		var pos=Vector3(farm_river_x(z)-1.88,.48,z)
+		river_fireflies.append([ball(self,pos,Vector3.ONE*.07,Color("#fff5a2"),2.2),pos,i*.77])
+	for i in range(7):
 		var n=Node3D.new()
 		add_child(n)
-		var col=[Color("#ffb36d"),Color("#e1eefc"),Color("#f5a6ba"),Color("#6ad8e2"),Color("#ffdf7b")][i]
-		ball(n,Vector3.ZERO,Vector3(.21,.11,.40),col,.3)
+		var col=[Color("#ffb36d"),Color("#e1eefc"),Color("#f5a6ba"),Color("#6ad8e2"),Color("#ffdf7b")][i%5]
+		ball(n,Vector3.ZERO,Vector3(.21,.11,.4),col,.3)
 		tube(n,Vector3(0,0,-.28),0,.13,.22,col,.25).rotation_degrees.x=90
 		pond_fish.append(n)
-	make_label(self,"MOONLIGHT POND",Vector3(9.5,1.6,-4.7),Color("#c3faff"),34)
+	make_label(self,"MOONLIGHT RIVER • MEMANCING",Vector3(8.6,1.45,-2.3),Color("#d4fbff"),28)
 
-func update_pond(delta: float):
+func update_pond(_delta:float):
+	if is_instance_valid(mill_blades):mill_blades.rotate_object_local(Vector3.FORWARD,_delta*.55)
 	for i in range(pond_fish.size()):
-		var a=clock*.42+i*TAU/pond_fish.size()
-		pond_fish[i].position=Vector3(9.5+cos(a)*1.07,.19,-1+sin(a)*2.65)
-		pond_fish[i].rotation.y=atan2(-sin(a)*1.07,cos(a)*2.65)
+		var a:float=clock*.36+i*TAU/pond_fish.size()
+		var z:float=sin(a)*8.6
+		pond_fish[i].position=Vector3(farm_river_x(z)+sin(a*2+i)*.84,.23,z)
+		pond_fish[i].rotation.y=atan2(cos(a*2+i)*.7,cos(a)*8.6)
+	for f in river_foam:f[0].position=f[1]+Vector3(sin(clock*3+f[2])*.14,absf(sin(clock*4+f[2]))*.08,fmod(clock*.35+f[2],.8))
+	for f in river_fireflies:f[0].position=f[1]+Vector3(sin(clock*.7+f[2])*.35,sin(clock*1.5+f[2])*.24,cos(clock+f[2])*.24)
 	if is_instance_valid(bobber):bobber.position.y=.24+sin(clock*6)*.065
 
 func make_fishing_ui(root: Control):
@@ -2112,10 +2840,10 @@ func start_fishing():
 	fish_panel.show()
 	fish_prompt.text="Kail dilempar — tunggu ikan..."
 	fish_button.text="Batal"
-	bobber=ball(self,Vector3(9.35,.24,clampf(player.position.z,-3.5,1.8)),Vector3(.17,.22,.17),Color("#ff8a78"),1.1)
+	bobber=ball(self,Vector3(farm_river_x(player.position.z)-.45,.24,clampf(player.position.z,-8.0,8.0)),Vector3(.17,.22,.17),Color("#ff8a78"),1.1)
 	set_mood("focus",fishing_wait+3)
 	play_anim("Interact")
-	say("Memancing di Moonlight Pond")
+	say("Memancing di Moonlight River")
 
 func cancel_fishing():
 	fishing_state=0
@@ -2165,7 +2893,7 @@ func show_fishing_shop():
 	open_menu("KOLEKSI IKAN")
 	button(menu,"Jenis ikan %d / 40 • Total %d"%[fish_collection.size(),fish],show_fish_collection)
 	button(menu,"Joran Lv.%d → %d • %d koin"%[rod_level,rod_level+1,rod_level*55],func():upgrade_rod();show_fishing_shop())
-	button(menu,"Ke kolam pancing",func():close_menu();order("fish",-1,Vector3(8,0,-1)))
+	button(menu,"Ke kolam pancing",func():close_menu();order("fish",-1,Vector3(7.35,0,-1)))
 	button(menu,"Kembali",close_menu)
 
 func upgrade_rod():
@@ -2178,11 +2906,7 @@ func upgrade_rod():
 
 func show_fish_collection():
 	open_menu("KOLEKSI IKAN %d/40"%fish_collection.size())
-	var scroll=ScrollContainer.new()
-	scroll.custom_minimum_size=Vector2(440,350)
-	menu.add_child(scroll)
-	var list=VBoxContainer.new()
-	scroll.add_child(list)
+	var list=menu
 	for name in FISH_NAMES:
 		var l=Label.new()
 		l.text=name+"  ×"+str(fish_collection[name]) if fish_collection.has(name) else "???  •  Belum ditemukan"
@@ -2420,7 +3144,7 @@ func show_build():
 	button(menu,"Warna: "+DECOR_STYLE[build_style],func():build_style=(build_style+1)%5;show_build())
 	button(menu,"Rotasi: %d°"%(build_rotation*90),func():build_rotation=(build_rotation+1)%4;show_build())
 	button(menu,"Letakkan • %d koin"%(20+build_type*8),func():begin_build(1))
-	button(menu,"Pindah dekorasi (tap objek → tempat)",func():begin_build(2))
+	button(menu,"Geser dekorasi (atau tap objek → tempat)",func():begin_build(2))
 	button(menu,"Putar dekorasi yang ada",func():begin_build(3))
 	button(menu,"Simpan kembali dekorasi (refund 50%)",func():begin_build(4))
 	button(menu,"Batal mode kreasi",func():end_build();close_menu())
@@ -2430,10 +3154,11 @@ func begin_build(mode: int):
 	build_mode=mode;build_selected=-1
 	camera_free=true;free_focus=Vector3(17,0,0);set_zoom(1.3)
 	close_menu()
-	build_hint.text="KREASI: tap area desa x12–22 • buka DESA untuk batal"
+	build_hint.text="Tahan dan geser dekorasi • hijau = boleh" if mode==2 else "KREASI: tap area desa x12–22 • buka DESA untuk batal"
 	build_hint.show()
 
 func end_build():
+	decor_drag_cancel()
 	build_mode=0;build_selected=-1
 	if is_instance_valid(build_hint):build_hint.hide()
 
@@ -2442,6 +3167,49 @@ func build_position_valid(pos:Vector3,skip:int=-1)->bool:
 	for i in range(decor_nodes.size()):
 		if i!=skip and pos.distance_to(decor_nodes[i].position)<1.45:return false
 	return true
+
+func decor_drag_select(screen:Vector2,pointer_id:int):
+	if build_mode!=2 or not is_instance_valid(camera):return
+	decor_drag_cancel()
+	var best:=54.0
+	for i in range(decor_nodes.size()):
+		var n:Node3D=decor_nodes[i]
+		var dist:=screen.distance_to(camera.unproject_position(n.position+Vector3(0,.65,0)))
+		if dist<best:best=dist;decor_pointer=i
+	if decor_pointer>=0:decor_pointer_id=pointer_id
+
+func decor_drag_step(screen:Vector2)->bool:
+	if build_mode!=2 or decor_pointer<0 or decor_pointer>=decor_nodes.size():return false
+	var point:=ground_at(screen)
+	decor_candidate=Vector3(roundf(point.x),0,roundf(point.z))
+	decor_dragging=true
+	if not is_instance_valid(decor_marker):
+		var ring:=TorusMesh.new()
+		ring.inner_radius=.52;ring.outer_radius=.76
+		ring.rings=18;ring.ring_segments=6
+		decor_marker=mesh(self,ring,decor_candidate,Color("#80ff99"),Vector3.ONE,2.0)
+	decor_marker.position=decor_candidate+Vector3(0,.10,0)
+	var valid:=build_position_valid(decor_candidate,decor_pointer)
+	decor_marker.material_override=mat(Color("#80ff99") if valid else Color("#ff7777"),2.0)
+	return true
+
+func decor_drag_finish(screen:Vector2):
+	if not decor_drag_step(screen):
+		decor_drag_cancel();return
+	var pos:=decor_candidate
+	var idx:=decor_pointer
+	if build_position_valid(pos,idx):
+		build_selected=idx
+		build_at(pos)
+	else:
+		decor_drag_cancel()
+		say("Lokasi tidak bisa dipakai. Dekorasi tidak dipindah.")
+
+func decor_drag_cancel():
+	decor_dragging=false;decor_pointer=-1;decor_pointer_id=-99
+	if is_instance_valid(decor_marker):
+		decor_marker.hide();decor_marker.queue_free()
+	decor_marker=null
 
 func build_at(point:Vector3):
 	var pos=Vector3(roundf(point.x),0,roundf(point.z))
@@ -2518,7 +3286,10 @@ func make_decor(kind:int,variant:int,pos:Vector3,rot:int)->Node3D:
 	return n
 
 func refresh_house():
-	for n in garden_house.get_children():n.queue_free()
+	for n in garden_house.get_children():n.hide();n.queue_free()
+	if CROSSOVER.fit(garden_house,RIVERGUARD.PATH+"cottage.glb",2.2+(house_level-1)*.20,2.75):
+		make_label(garden_house,"RUMAH Lv."+str(house_level),Vector3(0,2.66+(house_level-1)*.20,0),Color("#fff4cf"),26)
+		return
 	box(garden_house,Vector3(0,.63,0),Vector3(1.5,1.25,1.4),Color("#eec8a0"))
 	tube(garden_house,Vector3(0,1.40,0),0,1.12,.70,DECOR_COLORS[(house_level-1)%5])
 	box(garden_house,Vector3(0,.47,.72),Vector3(.42,.93,.08),Color("#85634c"))
@@ -2722,7 +3493,7 @@ func village_ai()->bool:
 		for i in range(goods_stock.size()):
 			if goods_stock[i]>0:sell_good(i);return true
 	if ai_mode in [7,8] and rng.randf()<.02 and daily_catch<3:
-		order("fish",-1,Vector3(8,0,-1));return true
+		order("fish",-1,Vector3(7.35,0,-1));return true
 	return false
 
 func unlocked_seed_count()->int:
@@ -2741,6 +3512,23 @@ func seed_available(i:int)->bool:
 func select_seed(i:int):
 	if not seed_available(i):say("Benih masih terkunci");return
 	selected=i;save_game()
+
+func set_dragon_music(active: bool):
+	dragon_music_active=active
+
+func mix_dragon_audio(delta: float):
+	if not is_instance_valid(dragon_music):return
+	if not music_on:
+		dragon_music_mix=0.0
+		if dragon_music.playing:dragon_music.stop()
+		return
+	if dragon_music_active and not dragon_music.playing:
+		if not dragon_music.stream:dragon_music.stream=CROSSOVER.soundtrack()
+		if dragon_music.stream:dragon_music.play()
+	dragon_music_mix=move_toward(dragon_music_mix,1.0 if dragon_music_active and dragon_music.playing else 0.0,delta/1.2)
+	music.volume_db=-19.0+linear_to_db(maxf(.001,1.0-dragon_music_mix))
+	dragon_music.volume_db=-14.0+linear_to_db(maxf(.001,dragon_music_mix))
+	if not dragon_music_active and dragon_music_mix==0.0 and dragon_music.playing:dragon_music.stop()
 
 func update_village_audio(delta:float):
 	if not is_instance_valid(music):return

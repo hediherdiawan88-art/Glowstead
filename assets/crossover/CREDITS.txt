@@ -1,0 +1,5 @@
+Fire Dragon by vinish.dev. Source: https://vinish.dev/free-3d-models/
+Licensed CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
+Original glTF and rig; scaled and animated in Glowstead. No endorsement implied.
+Hunter: existing character from the owner's Dragon Hunter project, created with Ara 3D Gen.
+Ember Gate: original procedural soundtrack for Glowstead (not the Diablo II recording).

@@ -1,0 +1,16 @@
+GLOWSTEAD 1.9.5 — PENJAGA ARUS BULAN
+Buka project.godot dengan Godot 4.8. Tunggu impor aset lalu F5.
+
+AKTIVITAS KEBUN > MODE BENCANA • Penjaga Arus: mode sukarela.
+Ketuk penyusup; lindungi pilar dari tiga gelombang. Pilar yang hancur hanya
+berlaku pada sesi itu. Mode tidak menghapus tanaman, rumah, atau dekorasi.
+AKTIVITAS KEBUN > GESER DEKORASI: tahan lalu geser di Creative Garden.
+Hijau = lokasi sah; merah = objek tetap di posisi lama. Skema simpan tetap.
+
+Rumah utama 3D, pilar batu, kincir dan mata air dengan model berlisensi CC0.
+Efek proyektil Godot berinti terang dengan ekor warna, terinspirasi 3D Glow;
+konfigurasi, model di tangan, dan damage senjata tidak diubah.
+Lisensi dan atribusi: assets/riverguard/CREDITS.txt.
+
+Ini source, bukan APK. Untuk update Android, gunakan keystore yang sama
+seperti Glowstead 1.9.4; paket dan save schema tidak diubah.

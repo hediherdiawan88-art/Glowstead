@@ -6,7 +6,7 @@ func run():
 	root.add_child(game)
 	await process_frame
 	game.choose_hero(6)
-	assert(game.CHAR_NAMES.size()==7 and game.hero_model.scale.x>.6)
+	assert(game.CHAR_NAMES.slice(0,7)==["Celeste","Kael","Arlo","Finn","Aurora","Luna","Bramble"] and game.hero_model.scale.x>.6)
 	assert(is_instance_valid(game.animator) and game.animator.has_animation("Run") and game.animator.has_animation("Punch"))
 	assert(game.animator.has_animation("Idle") and game.animator.has_animation("Duck"))
 	game.play_anim("Running_A")

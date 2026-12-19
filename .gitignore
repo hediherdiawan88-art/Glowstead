@@ -25,3 +25,7 @@ assets/hit.wav
 assets/critical.wav
 assets/enemy_hit.wav
 assets/spell.wav
+
+# Optional personal boss track (not distributed)
+assets/crossover/local_boss.mp3
+assets/crossover/local_boss.mp3.import

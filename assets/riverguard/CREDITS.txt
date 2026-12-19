@@ -1,0 +1,12 @@
+GLOWSTEAD 1.9.5 — RIVERGUARD ASSETS
+Quaternius — Fantasy Inn, Fantasy House and Mill — CC0 1.0
+https://poly.pizza/bundle/Medieval-Village-Pack-NsHhjhlrfY
+Kay Lousberg / KayKit — Decorated Pillar — CC0 1.0
+https://github.com/KayKit-Game-Assets/KayKit-Dungeon-Remastered-1.0
+Pixor / Frakassets — Waterfall 3D, Flow animation — CC0 1.0
+https://pixor.art/library/elements/waterfall/
+https://creativecommons.org/publicdomain/zero/1.0/
+The waterfall model is adapted into the existing creek: standalone pool meshes
+are hidden. House foundation, lighting and projectile effects are native Godot
+work. The look of the projectiles is inspired by Glowstead author's Raiden 3D Glow;
+no external game code or projectile asset is bundled for this effect.

@@ -1,0 +1,30 @@
+GLOWSTEAD 1.9.3 — BESTIARY / THIRD-PARTY ASSETS
+
+Green Blob, Mushnub, Ghost Skull, Goleling Evolved — Quaternius, CC0 1.0
+https://quaternius.com/packs/ultimatemonsters.html
+https://poly.pizza/bundle/Ultimate-Monsters-Bundle-5oyGWAmOB6
+Original uncompressed glTF models published by the creator on Poly Pizza.
+
+Skeleton Warrior and Skeleton Rogue — KayKit, Kay Lousberg, CC0 1.0
+https://github.com/KayKit-Game-Assets/KayKit-Character-Pack-Skeletons-1.0
+See LICENSE-KayKit.txt in this directory.
+
+Spider — br-n518, CC0 1.0
+https://opengameart.org/content/spider-2
+Converted the Blender model and its original texture to a GLB with idle, walk, and attack.
+This is the small spider. The separately discussed Yanez Designs model is not bundled.
+
+Spider - Low Poly - Animated — RetroVandal (formerly Psionic Games), CC BY 4.0
+https://retrovandal.itch.io/spider-low-poly-animated
+https://creativecommons.org/licenses/by/4.0/
+Converted from FBX, resized and reattached the color map, cropped animation states in Godot, and adjusted size and FX. Used as the Spider Queen.
+
+Scorpion — Gobkit, CC0 1.0
+https://gobkit.itch.io/gobkit-free-animal-pack-vol-5
+
+Mimic — Left It Running, free starter, CC0 1.0
+https://leftitrunning.itch.io/animated-monsters
+See LICENSE-Mimic.txt in this directory. The creator discloses AI assistance.
+
+CC0 1.0: https://creativecommons.org/publicdomain/zero/1.0/
+Hunter and Fire Dragon credits: ../crossover/CREDITS.txt

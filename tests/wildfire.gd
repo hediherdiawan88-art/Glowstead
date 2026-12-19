@@ -6,7 +6,7 @@ func run():
 	root.add_child(game)
 	await process_frame
 	for i in range(3):game.toggle_hud_fold(i)
-	assert(not game.hud_header.visible and not game.farm_right.visible and not game.farm_footer.visible and game.compact_hp.visible)
+	assert(game.hud_header.visible and game.portrait.is_visible_in_tree() and not game.hud_details.visible and not game.farm_right.visible and not game.farm_footer.visible and game.compact_hp.visible)
 	for i in range(3):game.toggle_hud_fold(i)
 	assert(game.hud_header.visible and game.farm_right.visible and game.farm_footer.visible)
 	var a=game.adventure

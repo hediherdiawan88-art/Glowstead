@@ -1,5 +1,9 @@
 extends Node
 
+const CROSSOVER = preload("res://crossover.gd")
+const MONSTERS = preload("res://monsters.gd")
+const WATER_Y=-0.18
+
 # Region streaming: build one original heightfield scene at a time. Farm data/nodes remain intact.
 const REGION_NAMES=["Whispering Forest","Crystal Cavern","Frozen Highlands","Mystic Island","Forgotten Ruins","Celestial Kingdom"]
 const REGION_DESC=["Hutan perbukitan, sungai dan air terjun","Lembah kristal dengan lorong batu","Puncak bersalju dan sungai es","Pantai, laguna dan pohon tropis","Reruntuhan kuno dan teka-teki rune","Dataran tinggi bercahaya dan guardian"]
@@ -14,6 +18,7 @@ var region=-1
 var root: Node3D
 var nav=AStarGrid2D.new()
 var hidden: Array=[]
+var encounter_timer:float=32.0
 var resources: Array=[]
 var creatures: Array=[]
 var effects: Array=[]
@@ -50,6 +55,9 @@ var total_trips=0
 var region_random=RandomNumberGenerator.new()
 var home_particle_clock=0.0
 var river_material: ShaderMaterial
+var fall_material: ShaderMaterial
+var terrain_noise: FastNoiseLite
+var noise_region=-99
 var portal: Node3D
 var world_time=0.0
 var ai_departed=false
@@ -65,8 +73,10 @@ var burst_timer: float=0.0
 var heal_timer: float=0.0
 var hit_lock: float=0.0
 var fight_rng=RandomNumberGenerator.new()
-const ENEMY_NAMES=["Rage Rooster","Demon Goat","Crimson Boar","Thunder Wolf","Stone Colossus","Inferno Slime","Venom Spider","Rogue Bee","Frost Wraith","Void Hornet","Dire Ram","Ember Drake"]
+const ENEMY_NAMES=["Rage Rooster","Demon Goat","Crimson Boar","Thunder Wolf","Stone Colossus","Inferno Slime","Venom Spider","Rogue Bee","Frost Wraith","Void Hornet","Dire Ram","Ember Drake","Mushnub","Penjaga Tulang","Pemburu Tulang","Kalajengking Bara","Mimic Peti"]
 
+
+var side_scroll: ScrollContainer
 
 func setup(game,old:Dictionary):
 	g=game
@@ -84,9 +94,9 @@ func setup(game,old:Dictionary):
 	total_trips=int(old.get("trips",0))
 	mount=clampi(int(old.get("mount",-1)),-1,2)
 	side=VBoxContainer.new()
-	side.position=Vector2(1062,59)
-	side.custom_minimum_size=Vector2(198,0)
-	g.hud_root.add_child(side)
+	side_scroll=g.make_side_scroll(g.hud_root,side)
+	side_scroll.hide()
+	side.add_theme_constant_override("separation",3)
 	g.button(side,"PETA DUNIA",show_map)
 	g.button(side,"DUNGEON",dungeon.show_menu)
 	g.button(side,"PULANG KE KEBUN",go_home)
@@ -161,13 +171,13 @@ func travel(i:int,underground:bool=false):
 		old_camera_origin=g.camera_origin
 		hidden.clear()
 		for n in g.get_children():
-			if n is Node3D and n!=g.player and n!=g.camera and n!=g.sun and n!=g.moon and n.visible:
+			if n is Node3D and n!=g.player and n!=g.camera and n!=g.sun and n!=g.moon and n!=g.dragon and n.visible:
 				hidden.append(n);n.hide()
 		g.farm_right.hide();g.farm_footer.hide()
 		side.show();bottom.show()
 		g.end_build()
 	region=i
-	spawn_timer=4.0;next_enemy_id=100;wave=1;expedition_kills=0
+	encounter_timer=32.0;spawn_timer=4.0;next_enemy_id=100;wave=1;expedition_kills=0
 	dodge_timer=0;burst_timer=0;heal_timer=0;invincible=0;hit_lock=0
 	if not underground and not discovered.has(i):discovered.append(i)
 	total_trips+=1
@@ -216,6 +226,7 @@ func go_home():
 	hidden.clear()
 	g.refresh_land();g.refresh_expansion()
 	g.player.position=return_point
+	if is_instance_valid(g.dragon):g.dragon.position=return_point+Vector3(1,.4,0)
 	g.destination=return_point
 	g.moving=false;g.action="";g.target=-1
 	g.camera_origin=old_camera_origin
@@ -240,6 +251,9 @@ func height_at(x:float,z:float)->float:
 	raw+=3.0*exp(-((x-21)*(x-21)+(z-20)*(z-20))/165.0)
 	if region==2 or region==5:raw+=2.1*exp(-((x-20)*(x-20)+(z+21)*(z+21))/150.0)
 	if region==3:raw*=.65
+	if terrain_noise==null or noise_region!=region:setup_noise()
+	var camp_flat=smoothstep(4.0,11.0,Vector2(x+22.0,z-23.0).length())
+	raw+=terrain_noise.get_noise_2d(x,z)*.85*camp_flat
 	var river_dist=absf(x-river_x(z))
 	var blend=smoothstep(river_width(z)*.45,river_width(z)+2.7,river_dist)
 	return lerpf(-.85,maxf(.1,raw),blend)
@@ -249,61 +263,118 @@ func walk_height(x:float,z:float)->float:
 	if bridge_at(z) and dist<river_width(z)+1.1:return maxf(height_at(x,z),.43)
 	return height_at(x,z)
 
+func setup_noise():
+	terrain_noise=FastNoiseLite.new()
+	terrain_noise.noise_type=FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	terrain_noise.seed=1337+region*71
+	terrain_noise.frequency=.05
+	terrain_noise.fractal_type=FastNoiseLite.FRACTAL_FBM
+	terrain_noise.fractal_octaves=4
+	terrain_noise.fractal_lacunarity=2.2
+	terrain_noise.fractal_gain=.5
+	noise_region=region
+
 func surface_color(x:float,z:float,h:float)->Color:
 	var col=REGION_COLORS[region]
 	var variation=sin(x*.53+z*.21)*.045+sin(z*.68-x*.13)*.03
-	if absf(x-river_x(z))<river_width(z)+1.2:col=Color("#b7a88a") if region!=2 else Color("#c8e7ed")
-	elif region==3 and (absf(x)>26 or absf(z)>26):col=Color("#d0bd8b")
+	var dist=absf(x-river_x(z))
+	var sand=Color("#b7a88a") if region!=2 else Color("#c8e7ed")
+	if region==3 and (absf(x)>26 or absf(z)>26):col=Color("#d0bd8b")
 	elif h>3.5:col=col.lerp(Color("#9da6a1") if region!=2 else Color("#f5faff"),.5)
-	return col.lightened(variation) if variation>0 else col.darkened(-variation)
+	elif h<.9 and region!=2:col=col.lerp(col.darkened(.18),clampf((.9-h)/.9,0.0,1.0)*.6)
+	# smooth beach band instead of a hard edge along the river
+	var beach=smoothstep(river_width(z)+1.7,river_width(z)+.5,dist)
+	col=col.lerp(sand,beach)
+	var wet=clampf(1.0-(h-WATER_Y)/.5,0.0,1.0)
+	col=col.lightened(variation) if variation>0 else col.darkened(-variation)
+	return Color(col.r,col.g,col.b,wet)
 
 func build_terrain():
+	var step:float=.5 if g.quality>=2 else .8
+	var n:int=int(ceil(64.0/step))
 	var st=SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for x in range(-32,32):
-		for z in range(-32,32):
-			for q in [Vector2(x,z),Vector2(x,z+1),Vector2(x+1,z),Vector2(x+1,z),Vector2(x,z+1),Vector2(x+1,z+1)]:
-				var h=height_at(q.x,q.y)
-				st.set_color(surface_color(q.x,q.y,h))
-				st.add_vertex(Vector3(q.x,h,q.y))
+	for i in range(n+1):
+		for j in range(n+1):
+			var x:float=-32.0+i*step
+			var z:float=-32.0+j*step
+			var h:float=height_at(x,z)
+			st.set_color(surface_color(x,z,h))
+			st.add_vertex(Vector3(x,h,z))
+	for i in range(n):
+		for j in range(n):
+			var a:int=i*(n+1)+j
+			var b:int=a+1
+			var c2:int=a+(n+1)
+			var d:int=c2+1
+			st.add_index(a);st.add_index(c2);st.add_index(b)
+			st.add_index(c2);st.add_index(d);st.add_index(b)
 	st.generate_normals()
 	var land=MeshInstance3D.new()
 	land.mesh=st.commit()
-	var material=StandardMaterial3D.new()
-	material.vertex_color_use_as_albedo=true
-	material.roughness=.92
-	material.cull_mode=BaseMaterial3D.CULL_DISABLED
-	land.material_override=material
+	land.name="Terrain"
+	var tm=ShaderMaterial.new()
+	tm.shader=load("res://assets/shaders/terrain.gdshader")
+	tm.set_shader_parameter("rock_amount",.3 if region==2 else 1.0)
+	land.material_override=tm
 	root.add_child(land)
+	# River surface: ribbon with depth stored in vertex colour (0 = shoreline, 1 = deep).
 	var ws=SurfaceTool.new()
 	ws.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for z in range(-32,32):
-		var a=river_x(z);var b=river_x(z+1)
-		var w=river_width(z)*.94;var v=river_width(z+1)*.94
-		for p in [Vector3(a-w,-.18,z),Vector3(b-v,-.18,z+1),Vector3(a+w,-.18,z),Vector3(a+w,-.18,z),Vector3(b-v,-.18,z+1),Vector3(b+v,-.18,z+1)]:
-			ws.set_uv(Vector2(p.x*.2,p.z*.22));ws.add_vertex(p)
+	var cols:int=12
+	var zstep:float=.5
+	var rows:int=int(64.0/zstep)
+	for r in range(rows+1):
+		var z:float=-32.0+r*zstep
+		var cx:float=river_x(z)
+		var w:float=river_width(z)*1.32
+		for k in range(cols+1):
+			var x:float=cx+lerpf(-w,w,float(k)/cols)
+			var depth:float=clampf((WATER_Y-height_at(x,z))/.7,0.0,1.0)
+			ws.set_color(Color(depth,0,0,1))
+			ws.set_uv(Vector2(float(k)/cols,z*.1))
+			ws.add_vertex(Vector3(x,WATER_Y,z))
+	for r in range(rows):
+		for k in range(cols):
+			var a:int=r*(cols+1)+k
+			var b:int=a+1
+			var c2:int=a+(cols+1)
+			var d:int=c2+1
+			ws.add_index(a);ws.add_index(c2);ws.add_index(b)
+			ws.add_index(c2);ws.add_index(d);ws.add_index(b)
 	ws.generate_normals()
 	var water=MeshInstance3D.new();water.mesh=ws.commit()
-	var shader=Shader.new()
-	shader.code="""shader_type spatial;
-render_mode cull_disabled;
-void fragment(){
- float s=sin(UV.y*18.0-TIME*2.5+sin(UV.x*11.0))*0.5+0.5;
- float r=sin(UV.x*27.0+UV.y*12.0-TIME*1.6)*0.5+0.5;
- float ripple=pow(s*r,4.0);
- ALBEDO=mix(vec3(0.025,0.26,0.32),vec3(0.26,0.76,0.70),s*r);
- ALBEDO=mix(ALBEDO,vec3(0.80,0.95,0.90),ripple*.72);
- ROUGHNESS=mix(0.20,0.37,ripple); METALLIC=0.16; EMISSION=vec3(0.012,0.045,0.06)*s;
-}"""
-	river_material=ShaderMaterial.new();river_material.shader=shader
+	water.name="River"
+	water.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	river_material=ShaderMaterial.new()
+	river_material.shader=load("res://assets/shaders/water.gdshader")
+	match region:
+		1:
+			river_material.set_shader_parameter("shallow_color",Color("#4d7fb0"))
+			river_material.set_shader_parameter("deep_color",Color("#1a1f5a"))
+		2:
+			river_material.set_shader_parameter("shallow_color",Color("#9fd8e6"))
+			river_material.set_shader_parameter("deep_color",Color("#1f5f86"))
+		3:
+			river_material.set_shader_parameter("shallow_color",Color("#3fd0c4"))
+			river_material.set_shader_parameter("deep_color",Color("#07526e"))
+		4:
+			river_material.set_shader_parameter("shallow_color",Color("#6f9a70"))
+			river_material.set_shader_parameter("deep_color",Color("#143a3a"))
+		5:
+			river_material.set_shader_parameter("shallow_color",Color("#a5a8e8"))
+			river_material.set_shader_parameter("deep_color",Color("#3a2f86"))
 	water.material_override=river_material
 	root.add_child(water)
+	fall_material=ShaderMaterial.new()
+	fall_material.shader=load("res://assets/shaders/waterfall.gdshader")
 	for z in [9.0,-13.0]:
 		var center=river_x(z)
 		for i in range(12):
 			var x=center-5.4+i*.98
 			var h=maxf(.43,height_at(x,z)+.08)
-			g.box(root,Vector3(x,h,z),Vector3(1.0,.2,3.3),Color("#b7895b"))
+			var plank=g.box(root,Vector3(x,h,z),Vector3(1.0,.2,3.3),Color("#b7895b").lightened(region_random.randf_range(-.08,.08)))
+			plank.rotation.y=region_random.randf_range(-.015,.015)
 		for x in [-4.2,0,4.2]:
 			for side1 in [-1,1]:
 				g.tube(root,Vector3(center+x,.86,z+side1*1.55),.07,.10,.85,Color("#6d5844"))
@@ -315,9 +386,11 @@ void fragment(){
 	for k in range(6):
 		g.ball(root,Vector3(wx-4+k*1.5,1.25,-31),Vector3(2.1,4.0,2.2),Color("#647c83"))
 	var falls=g.box(root,Vector3(wx,1.75,-29.8),Vector3(4.5,3.8,.23),Color("#83dfee"),.32)
-	falls.material_override=river_material
-	for j in range(13):
-		var foam=g.ball(root,Vector3(wx+region_random.randf_range(-2,2),.07,-28.5+region_random.randf_range(-.5,.5)),Vector3(.30,.14,.30),Color("#d4faff"),.65)
+	falls.material_override=fall_material
+	falls.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	g.ball(root,Vector3(wx,.12,-28.7),Vector3(4.2,.5,1.7),Color("#eefcff"),.3)
+	for j in range(26):
+		var foam=g.ball(root,Vector3(wx+region_random.randf_range(-2.2,2.2),.1,-28.5+region_random.randf_range(-.7,.7)),Vector3(.34,.18,.34),Color("#e4fbff"),.6)
 		river_fx.append([foam,foam.position,j*.7])
 
 func build_navigation():
@@ -363,13 +436,53 @@ func build_scenery():
 		var p=ground(x,z)
 		g.ball(root,p+Vector3(0,.13,0),Vector3(.5,.34,.46),Color("#99a298"))
 		if j%3==0:g.ball(root,p+Vector3(.3,.25,.2),Vector3(.18,.22,.18),theme,.4)
-	# Independent CC0 foliage, placed away from the bridge approaches and portal.
-	for j in range(54):
+	# Independent CC0 foliage (Quaternius), placed away from the bridge approaches and portal.
+	var foliage:int=150 if g.quality>=2 else 75
+	for j in range(foliage):
 		var z=region_random.randf_range(-28,28)
 		var x=region_random.randf_range(-28,28)
-		if absf(x-river_x(z))<4.6 or (x< -18 and z>19):continue
-		var kind="Rock_1" if region in [1,2,4,5] or j%5==0 else ("Bush" if j%4==0 else "Grass_2")
-		g.nature(root,kind,ground(x,z),.17 if kind!="Grass_2" else .38,region_random.randf()*TAU)
+		if absf(x-river_x(z))<4.4 or (x< -18 and z>19):continue
+		var r:int=j%7
+		var kind:String
+		var sc:float
+		if region in [1,2,4,5]:
+			kind="Rock_1" if r<4 else "Rock_2"
+			sc=region_random.randf_range(.11,.26)
+		elif r==0:
+			kind="Rock_2";sc=region_random.randf_range(.1,.2)
+		elif r==1:
+			kind="Bush";sc=region_random.randf_range(.14,.21)
+		elif r==2:
+			kind="Plant_Large";sc=region_random.randf_range(.16,.24)
+		else:
+			kind="Grass_"+str(1+j%3);sc=region_random.randf_range(.3,.46)
+		g.nature(root,kind,ground(x,z),sc,region_random.randf()*TAU)
+	# Reeds and tall grass hugging both banks, rocks scattered in the shallows.
+	var reeds:int=70 if g.quality>=2 else 34
+	for j in range(reeds):
+		var z=region_random.randf_range(-27,27)
+		if absf(z-9)<3.0 or absf(z+13)<3.0:continue
+		var bank=river_x(z)+(-1 if j%2==0 else 1)*river_width(z)*region_random.randf_range(.98,1.5)
+		g.nature(root,"Grass_"+str(1+j%3),Vector3(bank,height_at(bank,z),z),region_random.randf_range(.34,.52),region_random.randf()*TAU)
+	for j in range(30):
+		var z=region_random.randf_range(-27,27)
+		if absf(z-9)<3.0 or absf(z+13)<3.0:continue
+		var x=river_x(z)+region_random.randf_range(-1.0,1.0)*river_width(z)*1.15
+		g.nature(root,"Rock_2" if j%2==0 else "Rock_1",Vector3(x,height_at(x,z)-.03,z),region_random.randf_range(.08,.2),region_random.randf()*TAU)
+	# Wildflower patches.
+	if not region in [1,2,4,5]:
+		var palette=[Color("#ffd35e"),Color("#ff8fb8"),Color("#f4f4ff"),Color("#b79bff"),Color("#ff9a62")]
+		for j in range(34 if g.quality>=2 else 14):
+			var cz=region_random.randf_range(-27,27)
+			var cx=region_random.randf_range(-27,27)
+			if absf(cx-river_x(cz))<5.0 or (cx< -18 and cz>19):continue
+			var pc=palette[j%palette.size()]
+			for q in range(4):
+				var fx=cx+region_random.randf_range(-.8,.8)
+				var fz=cz+region_random.randf_range(-.8,.8)
+				var fp=Vector3(fx,height_at(fx,fz),fz)
+				g.tube(root,fp+Vector3(0,.16,0),.012,.02,.32,Color("#5d9c58"))
+				g.ball(root,fp+Vector3(0,.35,0),Vector3(.15,.10,.15),pc,.25)
 	# Distinct regional landmark.
 	var landmark=Node3D.new();root.add_child(landmark)
 	landmark.position=ground(22,-22)
@@ -383,6 +496,26 @@ func build_scenery():
 		g.tube(landmark,Vector3(0,1.0,0),.4,2.1,2.0,Color("#6c7780"))
 		g.tube(landmark,Vector3(0,2.9,0),0,1.1,2.0,theme,1.2)
 	g.make_label(landmark,"ANCIENT GUARDIAN",Vector3(0,5.3,0),theme,38)
+	# A small glowing grotto with a daily hidden treasure, distinct from the dungeon.
+	var cave=Node3D.new();root.add_child(cave);cave.name="CrystalGrotto";cave.position=ground(-24,-24)
+	for j in range(7):
+		var angle:float=float(j)*PI/6.0
+		g.ball(cave,Vector3(cos(angle)*1.65,sin(angle)*2.2+.65,0),Vector3(1.05,1.12,1.1),Color("#5c7182"))
+	g.ball(cave,Vector3(0,1.15,-.35),Vector3(2.45,2.2,.26),Color("#293349"))
+	for j in range(5):
+		g.tube(cave,Vector3(-1.4+j*.7,.54,.62),0,.16,.92,theme,2.0)
+	g.make_label(cave,"GUA KRISTAL",Vector3(0,3.6,0),theme,27)
+	spawn_resource(73,4,ground(-24,-22))
+	# Scattered bioluminescent plants and motes, bounded for mobile.
+	if region in [0,2,3,5]:
+		for j in range(14 if g.quality>=2 else 6):
+			var z:float=region_random.randf_range(-25,20)
+			var x:float=river_x(z)+(-1 if j%2==0 else 1)*region_random.randf_range(5.8,11.0)
+			var pos:Vector3=ground(x,z)
+			g.tube(root,pos+Vector3(0,.28,0),.045,.08,.56,Color("#7d9c8b"))
+			g.ball(root,pos+Vector3(0,.59,0),Vector3(.45,.23,.45),theme,1.6)
+			var mote=g.ball(root,pos+Vector3(.3,1.05,.3),Vector3.ONE*.095,theme,2.5)
+			river_fx.append([mote,mote.position,j*.83])
 	# Fixed safe placement and daily resource IDs.
 	for j in range(30):
 		var cell=safe_cell(region_random.randf_range(-26,27),region_random.randf_range(-26,27))
@@ -474,12 +607,21 @@ func spawn_resource(id:int,typ:int,p:Vector3):
 func spawn_creature(id:int,pos:Vector3,boss:bool,forced:int=-1):
 	var n=Node3D.new();root.add_child(n);n.position=pos
 	var body=Node3D.new();n.add_child(body)
-	var kind:int=clampi(forced,0,11) if forced>=0 else fight_rng.randi_range(0,11)
+	var kind:int=clampi(forced,0,ENEMY_NAMES.size()-1) if forced>=0 else fight_rng.randi_range(0,ENEMY_NAMES.size()-1)
 	var elite:bool=not boss and fight_rng.randf()<.22
 	var c:Color=ACCENT[region].darkened(.36).lerp(Color("#833e55"),.25)
 	var size:float=4.8 if boss else (3.8 if elite else fight_rng.randf_range(2.5,3.15))
 	var eye=Color("#ff233b")
-	if kind==0:
+	var dragon_rig: Node3D
+	if boss and dungeon.active and dungeon.floor_no%4==0:
+		dragon_rig=CROSSOVER.fit(body,CROSSOVER.DRAGON,1.0,1.65)
+	var dragon_anim := CROSSOVER.player(dragon_rig)
+	var rig_data:Dictionary=MONSTERS.build(g,body,kind,boss) if not dragon_rig else {}
+	if dragon_rig:
+		CROSSOVER.clip(dragon_anim,"Idle",true)
+	elif not rig_data.is_empty():
+		pass
+	elif kind==0:
 		# Original gigantic rooster, with sweeping wings and scarlet comb.
 		g.ball(body,Vector3(0,.47,-.1),Vector3(.88,.85,1.12),Color("#e5c8a1"))
 		g.ball(body,Vector3(0,.89,.36),Vector3(.50,.54,.58),Color("#fff0cd"))
@@ -539,19 +681,21 @@ func spawn_creature(id:int,pos:Vector3,boss:bool,forced:int=-1):
 	body.scale=Vector3.ONE*size
 	var h:int=int((75+region*22+mini(g.level,150)*2+wave*8)*(3.1 if boss else (1.65 if elite else 1.0)))
 	if dungeon.active and not boss:h=int(h*(1.0+mini(dungeon.floor_no,25)*.105))
-	var height:float=size*(1.6 if kind in [0,1,2,3,4,7,9,10,11] else 1.25)
+	var height:float=size*(1.6 if dragon_rig else float(rig_data.get("height", 1.25)))
 	var name_text:String=("BOSS " if boss else ("ELITE " if elite else ""))+ENEMY_NAMES[kind]
 	var affix=0
 	if dungeon.active and not boss and fight_rng.randf()<.45:
 		affix=fight_rng.randi_range(1,4)
 		name_text=["","FRENZY ","ARMORED ","VAMPIRIC ","VOLATILE "][affix]+name_text
 		if affix==2:h=int(h*1.4)
+	if boss and kind==6: name_text="RATU LABA-LABA • PENJAGA SARANG"
+	if dragon_rig:name_text="FIRE DRAGON • PENJAGA BARA"
 	g.make_label(n,name_text,Vector3(0,height+.66,0),Color("#ff9b91") if boss else Color("#ffe8bf"),32)
 	var bar=g.make_label(n,"",Vector3(0,height+.27,0),Color("#8effae"),32)
 	bar.no_depth_test=true
 	var tele=ring(n,Vector3(0,.15,0),1.4+size*.18,Color("#ff4739"),2.8)
 	tele.hide()
-	var item={"id":id,"node":n,"model":body,"hp":h,"max":h,"boss":boss,"elite":elite,"bar":bar,"hit":fight_rng.randf_range(.4,1.7),"home":pos,"kind":kind,"size":size,"height":height,"windup":0.0,"tele":tele,"flash":0.0,"affix":affix,"speed":fight_rng.randf_range(.9,1.65)*(1.6 if affix==1 else 1.0)}
+	var item={"id":id,"node":n,"model":body,"hp":h,"max":h,"boss":boss,"elite":elite,"bar":bar,"hit":fight_rng.randf_range(.4,1.7),"home":pos,"kind":kind,"size":size,"height":height,"windup":0.0,"tele":tele,"flash":0.0,"affix":affix,"dragon":dragon_rig!=null,"rig":rig_data.get("rig",null),"anim":rig_data.get("anim",null),"state":"","moving":false,"mv":0.0,"dragon_anim":dragon_anim,"speed":fight_rng.randf_range(.9,1.65)*(1.6 if affix==1 else 1.0)}
 	creatures.append(item);refresh_hp(item)
 
 func refresh_hp(c:Dictionary):
@@ -638,7 +782,7 @@ func heal():
 	supplies.food-=1;heal_timer=8.0;g.hp=minf(100,g.hp+38);g.stamina=minf(100,g.stamina+20)
 	combat_fx(g.player.position,Color("#6eff9a"),true);g.chime();g.save_game()
 
-func spawn_wave_enemy():
+func spawn_wave_enemy(rare:bool=false):
 	var cap:int=(15 if g.quality>=2 else 10) if dungeon.active else (12 if g.quality>=2 else 8)
 	if creatures.size()>=cap:return
 	for j in range(12):
@@ -649,7 +793,14 @@ func spawn_wave_enemy():
 		if p.distance_to(g.player.position)<5 or p.distance_to(portal.position)<5:continue
 		var route=nav.get_id_path(safe_cell(g.player.position.x,g.player.position.z),q)
 		if route.is_empty() or route.size()>19:continue
-		spawn_creature(next_enemy_id,p,false)
+		spawn_creature(next_enemy_id,p,false, fight_rng.randi_range(12,16) if rare else -1)
+		if rare:
+			var c=creatures.back()
+			c.elite=true;c["rare"]=true;c.hp=int(c.max*1.65);c.max=c.hp;c.speed*=1.13
+			refresh_hp(c)
+			g.make_label(c.node,"RARE ENCOUNTER",Vector3(0,c.height+1.15,0),Color("#ffcf77"),32)
+			ring(c.node,Vector3(0,.10,0),1.4,Color("#c174ff"),3.0)
+			g.say("Monster langka muncul! Bonus kristal & koin")
 		next_enemy_id+=1;return
 
 func rotate_camera():
@@ -767,24 +918,29 @@ func burst(pos:Vector3,c:Color):
 		var n=g.ball(root,pos,Vector3(.11,.11,.11),c,2)
 		effects.append({"node":n,"left":.55,"vel":Vector3(region_random.randf_range(-1.8,1.8),region_random.randf_range(.8,2.3),region_random.randf_range(-1.8,1.8))})
 
-func attack_creature(i:int,powered:bool=false):
+func attack_creature(i:int,powered:bool=false,pet:bool=false):
 	if i<0 or i>=creatures.size():return
 	var c=creatures[i]
 	var dmg:int=g.WEAPON_DAMAGE[g.weapon_index]+int(g.weapon_levels[g.weapon_index])*5+g.combat_skill*3
 	if g.weapon_element>0:dmg+=6+int(g.weapon_levels[g.weapon_index])
-	var critical:bool=powered or fight_rng.randf()<g.crit_chance+.08
+	var critical:bool=not pet and (powered or fight_rng.randf()<g.crit_chance+.08)
 	if critical:dmg*=2
 	if powered:dmg=int(dmg*1.6)
-	if dungeon.active:dmg=dungeon.on_hit(c,dmg,powered)
+	if pet:
+		dmg=8+g.combat_skill*2+(5 if g.companion_kind==0 else 0)
+		if g.companion_kind==1:
+			c.hit=maxf(c.hit,1.2)
+			c.speed=maxf(.45,c.speed*.88)
+	elif dungeon.active:dmg=dungeon.on_hit(c,dmg,powered)
 	c.hp-=dmg;c.flash=.20
 	refresh_hp(c)
-	var col:Color=g.weapon_color() if not critical else Color("#fff08a")
+	var col:Color=g.COMPANION_COLORS[g.companion_kind] if pet else (g.weapon_color() if not critical else Color("#fff08a"))
 	var hitpos:Vector3=c.node.position+Vector3(0,c.height*.45,0)
 	var number=g.combat_text(root,hitpos+Vector3(0,.6,0),("CRIT %d!" if critical else "%d")%dmg,col)
 	effects.append({"node":number,"left":.72,"vel":Vector3(0,2.0,0)})
 	combat_fx(c.node.position,col,critical)
-	g.attack_cooldown=g.WEAPON_SPEED[g.weapon_index]
-	if not powered:
+	if not pet:g.attack_cooldown=g.WEAPON_SPEED[g.weapon_index]
+	if not powered and not pet:
 		g.stamina=maxf(0,g.stamina-1)
 		g.play_anim("1H_Ranged_Shoot" if g.weapon_index==3 else ("Spellcast_Shoot" if g.weapon_index==2 else "1H_Melee_Attack_Chop"))
 		g.play_sfx(g.attack_sound)
@@ -793,6 +949,7 @@ func attack_creature(i:int,powered:bool=false):
 	if c.hp<=0:
 		g.kills+=1;expedition_kills+=1;wave=1+int(expedition_kills/5)
 		var reward:int=26+region*15+wave*4+(120 if c.boss else (45 if c.elite else 0))
+		if c.get("rare",false):reward+=85;g.crystals+=2
 		g.coins+=reward
 		g.award(18+region*4+(40 if c.boss else 0));g.play_sfx(g.death_sound)
 		coin_fx(c.node.position,reward)
@@ -860,19 +1017,32 @@ func tick(delta:float):
 	spawn_timer-=delta
 	if spawn_timer<=0:
 		spawn_timer=maxf(2.8,6.0-wave*.25);spawn_wave_enemy()
+	if not dungeon.active:
+		encounter_timer-=delta
+		if encounter_timer<=0:
+			encounter_timer=fight_rng.randf_range(30,48)
+			spawn_wave_enemy(true)
+	g.update_companion(delta,self)
 	var engaged:int=0
 	for c in creatures:
 		c.hit=maxf(0,c.hit-delta);c.flash=maxf(0,c.flash-delta)
 		var dist:float=Vector2(c.node.position.x-g.player.position.x,c.node.position.z-g.player.position.z).length()
 		var reach:float=1.25+c.size*.25
 		c.model.scale=Vector3.ONE*c.size*(1.06 if c.flash>0 else 1.0)
+		if c.rig!=null:MONSTERS.animate(c,world_time,delta)
+		c.moving=false
 		if c.windup>0:
 			c.windup=maxf(0,c.windup-delta)
 			if c.windup==0:
 				c.tele.hide();c.hit=2.1 if c.boss else 2.7
-				combat_fx(c.node.position,Color("#ff493a"),c.boss)
-				if dist<reach+.6 and invincible<=0 and hit_lock<=0 and (not dungeon.active or dungeon.line_clear(c.node.position,g.player.position)):
+				var special:bool=c.kind in [6,8,13,14,15] or c.boss
+				var phase:bool=c.boss and c.hp<c.max*.5
+				var tint:Color=Color("#a9f75e") if c.kind in [6,15] else (Color("#a4a3ff") if c.kind==8 else Color("#ff7754"))
+				combat_fx(c.node.position,tint,c.boss or special)
+				if phase:combat_fx(c.node.position+Vector3(1.3,0,0),Color("#ed83ff"),true)
+				if dist<reach+(.95 if special else .6)+(.5 if phase else 0.0) and invincible<=0 and hit_lock<=0 and (not dungeon.active or dungeon.line_clear(c.node.position,g.player.position)):
 					var damage:int=mini(19,5+region+wave+(5 if c.boss else 0))
+					if phase:damage+=3
 					if dungeon.active:damage+=mini(8,int(dungeon.floor_no/2))
 					if c.affix==3:c.hp=mini(c.max,c.hp+damage*2);refresh_hp(c)
 					g.hp=maxf(0,g.hp-damage);hit_lock=.85;g.shake_time=.14
@@ -893,9 +1063,12 @@ func tick(delta:float):
 				if not is_water(next_pos.x,next_pos.z) or bridge_at(next_pos.z):
 					c.model.rotation.y=lerp_angle(c.model.rotation.y,atan2(goal.x-c.node.position.x,goal.z-c.node.position.z),1.0-exp(-delta*6))
 					c.node.position=ground(next_pos.x,next_pos.z)
-					c.model.position.y=absf(sin(world_time*7+c.id))*.13
+					c.moving=true
+					c.model.position.y=0.0 if c.rig!=null else absf(sin(world_time*7+c.id))*.13
 			elif c.hit<=0 and g.player.position.distance_to(portal.position)>4 and (not dungeon.active or dungeon.line_clear(c.node.position,g.player.position)):
-				c.windup=.8 if c.boss else .62
+				c.windup=1.1 if c.kind in [6,15] else (1.0 if c.boss else (.95 if c.kind in [8,13,14] else .62))
+				if c.rig!=null: MONSTERS.animate(c,world_time,0.0)
+				if c.dragon:CROSSOVER.clip(c.dragon_anim,"Attack")
 				c.tele.show()
 	if g.moving:
 		var follow=destination

@@ -26,7 +26,7 @@ var boss_target:Vector3
 var combo:int=0
 var combo_time:float=0
 var rng=RandomNumberGenerator.new()
-const NAMES=["Mossvault","Frost Crypt","Ember Forge","Obsidian Sanctum"]
+const NAMES=["Mossvault","Sarang Laba-laba","Ember Forge","Obsidian Sanctum"]
 const TINTS=[Color("#5bdcb2"),Color("#66caff"),Color("#ff783c"),Color("#d284ff")]
 const PERKS=["Flame Fury","Frost Ward","Storm Chain","Verdant Heart"]
 const LOOT=["Rune of Growth","Storm Sigil","Ember Crown","Ancient Seed","Moon Relic"]
@@ -51,7 +51,11 @@ func show_menu():
 		g.button(g.menu,"Turun ke lantai berikutnya" if ready() else "Segel terkunci • kalahkan boss + 6 musuh",descend)
 	else:
 		g.button(g.menu,"MASUK DUNGEON · LANTAI 1",start)
-		if best>=3:g.button(g.menu,"CHECKPOINT · LANTAI %d"%maxi(1,best-1),func():start_at(maxi(1,best-1)))
+		if best>=1:
+			g.button(g.menu,"SARANG LABA-LABA · LANTAI 2",func():start_at(2))
+		if best>=3:
+			g.button(g.menu,"CHECKPOINT · LANTAI %d"%maxi(1,best-1),func():start_at(maxi(1,best-1)))
+			g.button(g.menu,"SARANG NAGA · LANTAI 4",func():start_at(4))
 	for i in range(4):
 		var idx=i
 		g.button(g.menu,("%s %d/5 · Latih (1 poin)"%[PERKS[idx],perk[idx]]),func():train(idx);show_menu())
@@ -77,6 +81,7 @@ func descend():
 	a.travel(4,true)
 
 func reset():
+	g.set_dragon_music(false)
 	tiles.clear();centers.clear();traps.clear();chests.clear()
 	exit_portal=null;exit_label=null;boss_warning=null;active=false
 
@@ -166,10 +171,10 @@ func build():
 			g.box(chest,Vector3(0,.57,.48),Vector3(.24,.3,.12),tint,2)
 			chests.append({"node":chest,"claimed":false})
 		if j!=2:
-			a.spawn_creature(400+j,p+Vector3(1,0,0),false,rng.randi_range(0,11))
-			if g.quality>=2 and j%2==0:a.spawn_creature(450+j,p+Vector3(-2,0,-1),false,rng.randi_range(0,11))
+			a.spawn_creature(400+j,p+Vector3(1,0,0),false,6 if floor_no%4==2 and j%2==1 else rng.randi_range(0,a.ENEMY_NAMES.size()-1))
+			if g.quality>=2 and j%2==0:a.spawn_creature(450+j,p+Vector3(-2,0,-1),false,6 if floor_no%4==2 and j%2==1 else rng.randi_range(0,a.ENEMY_NAMES.size()-1))
 	var goal=centers[2]
-	a.spawn_creature(999,Vector3(goal.x,0,goal.y),true,4 if floor_no%2==1 else 11)
+	a.spawn_creature(999,Vector3(goal.x,0,goal.y),true,6 if floor_no%4==2 else (4 if floor_no%2==1 else 11))
 	var boss=a.creatures[-1]
 	boss.max=int(boss.max*(1.25+mini(floor_no,30)*.14));boss.hp=boss.max;a.refresh_hp(boss)
 	var startpos=centers[6]
@@ -210,6 +215,7 @@ func on_hit(c:Dictionary,dmg:int,powered:bool)->int:
 func on_kill(c:Dictionary):
 	floor_kills+=1
 	if c.boss:
+		g.set_dragon_music(false)
 		if is_instance_valid(boss_warning):boss_warning.queue_free();boss_warning=null
 		boss_slain=true;best=maxi(best,floor_no);completed+=1;relics+=1
 		g.crystals+=4+floor_no;g.skill_points+=1
@@ -257,21 +263,29 @@ func tick(dt:float):
 	for c in a.creatures:
 		if not c.boss:continue
 		if g.player.position.distance_to(c.node.position)<12:
+			if c.get("dragon",false) and not g.dragon_music_active and line_clear(g.player.position,c.node.position):
+				g.set_dragon_music(true)
+				a.CROSSOVER.clip(c.dragon_anim,"Roar")
+				g.say("FIRE DRAGON • SANG PENJAGA BARA")
 			boss_pulse-=dt
 			if boss_pulse<=1.0 and not is_instance_valid(boss_warning):
 				boss_target=g.player.position
-				boss_warning=a.ring(a.root,boss_target+Vector3(0,.06,0),2.6,Color("#ff3344"),4.0)
-				g.say("AWAS • serangan area boss!")
+				var dragon:bool=c.get("dragon",false)
+				var radius:=2.6+(.30*phase if dragon else 0.0)
+				boss_warning=a.ring(a.root,boss_target+Vector3(0,.06,0),radius,Color("#ff652e") if dragon else Color("#ff3344"),4.0)
+				if dragon:a.CROSSOVER.clip(c.dragon_anim,"Attack")
+				g.say("AWAS • semburan api naga!" if dragon else "AWAS • serangan area boss!")
 			if boss_pulse<=0:
 				if is_instance_valid(boss_warning):boss_warning.queue_free();boss_warning=null
 				a.combat_fx(boss_target,TINTS[(floor_no-1)%4],true)
 				boss_pulse=5.7-phase*.8
-				if g.player.position.distance_to(boss_target)<2.6:damage_player(mini(28,14+floor_no))
+				if g.player.position.distance_to(boss_target)<2.6+(.30*phase if c.get("dragon",false) else 0.0):damage_player(mini(28,14+floor_no))
 				if not active:return
 		var ratio=float(c.hp)/float(c.max)
 		var next_phase=2 if ratio<=.35 else (1 if ratio<=.70 else 0)
 		if next_phase>phase:
 			phase=next_phase;c.speed+=.25;c.hit=0
+			if c.get("dragon",false):a.CROSSOVER.clip(c.dragon_anim,"Roar")
 			a.combat_fx(c.node.position,TINTS[(floor_no-1)%4],true)
 			a.spawn_wave_enemy();a.spawn_wave_enemy()
 			g.say("BOSS PHASE %d • BERSERK!"%(phase+1))
