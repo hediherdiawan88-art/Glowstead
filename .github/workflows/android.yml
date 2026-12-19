@@ -55,7 +55,7 @@ jobs:
           test -f assets/bestiary/spider-cc0.glb
           test -f assets/riverguard/CREDITS.txt
           godot --headless --editor --import --path .
-          for script in smoke village adventure fairytale wildfire dungeon weapon_swap menu crossover glass_ui bestiary river_companion riverguard; do
+          for script in smoke village adventure fairytale wildfire dungeon weapon_swap menu crossover glass_ui bestiary river_companion riverguard fullscreen; do
             XDG_DATA_HOME="$(mktemp -d)" timeout 120s godot --headless --path . --script "tests/$script.gd"
           done
           godot --headless --path . --export-debug Android "$RUNNER_TEMP/Glowstead-unsigned-input.apk"

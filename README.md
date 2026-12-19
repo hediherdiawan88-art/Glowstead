@@ -1,6 +1,6 @@
 # Glowstead: Penjaga Arus Bulan
 
-**Versi 1.9.5 · Godot 4.8 · Android (ARM64) dan desktop**
+**Versi 1.9.6 · Godot 4.8 · Android (ARM64) dan desktop**
 
 Berkebun, memancing, dan beristirahat di tepi sungai. Saat ingin tantangan, bawa sahabat menjelajah atau lindungi kebun dari penyusup.
 
@@ -11,6 +11,12 @@ Berkebun, memancing, dan beristirahat di tepi sungai. Saat ingin tantangan, bawa
 ![Gelombang pertama Mode Bencana dengan pilar penjaga dan penyusup AI](docs/images/glowstead-riverguard.jpg)
 
 *Diambil langsung dari Glowstead 1.9.5 di Godot desktop.*
+
+## Perbaikan 1.9.6
+
+- Area permainan mengikuti rasio layar Android (termasuk ultrawide 20:9), tanpa letterbox 16:9. Tombol, sidebar, footer, dan panel tempur mengikuti tepi viewport.
+- Tes viewport 16:9, 20:9 dan 4:3, termasuk transisi layar judul, lipat HUD, dan panel tempur.
+- [Unduh APK terbaru](https://github.com/hediherdiawan88-art/Glowstead/releases/latest/download/Glowstead.apk).
 
 ## Yang baru di 1.9.5
 
@@ -37,7 +43,7 @@ godot --headless --path . --script res://tests/crossover.gd
 
 ## Pembaruan Android
 
-ID aplikasi `id.hedi.glowstead.zoom`, versionCode `15`. APK pembaruan harus ditandatangani dengan **keystore rilis yang sama seperti 1.9.4 Riverbound Companions**. APK unsigned dan build CI dengan kunci debug berbeda tidak bisa menimpa instalasi rilis. Jangan uninstall versi lama untuk mencoba pembaruan. Kunci privat dan sandi tidak termasuk dalam repo.
+ID aplikasi `id.hedi.glowstead.zoom`, versionCode `16`. APK pembaruan harus ditandatangani dengan **keystore rilis yang sama seperti 1.9.4 Riverbound Companions**. APK unsigned dan build CI dengan kunci debug berbeda tidak bisa menimpa instalasi rilis. Jangan uninstall versi lama untuk mencoba pembaruan. Kunci privat dan sandi tidak termasuk dalam repo.
 
 ## Kredit aset
 

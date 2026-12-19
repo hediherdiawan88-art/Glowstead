@@ -129,6 +129,11 @@ func setup(game,old:Dictionary):
 	combat_panel.custom_minimum_size=Vector2(770,70)
 	combat_panel.add_theme_stylebox_override("panel",g.style(Color("#172b3bec")))
 	g.hud_root.add_child(combat_panel)
+	combat_panel.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	combat_panel.offset_left=20
+	combat_panel.offset_right=790
+	combat_panel.offset_top=-100
+	combat_panel.offset_bottom=-30
 	var row=HBoxContainer.new();combat_panel.add_child(row)
 	combat_status=Label.new();combat_status.custom_minimum_size=Vector2(180,0);row.add_child(combat_status)
 	g.button(row,"⚔ SERANG",attack_nearest)

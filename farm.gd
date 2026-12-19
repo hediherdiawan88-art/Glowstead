@@ -776,9 +776,9 @@ func make_ui():
 	add_child(canvas)
 	var root=Control.new()
 	hud_root=root
-	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	root.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	canvas.add_child(root)
+	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	root.theme=make_theme()
 	var header=PanelContainer.new()
 	hud_header=header
@@ -941,7 +941,17 @@ func make_ui():
 	make_fishing_ui(root)
 	header_toggle=fold_button(root,"STATUS ▴",Vector2(20,12),0)
 	right_toggle=fold_button(root,"MENU ▴",Vector2(1062,12),1)
+	right_toggle.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	right_toggle.offset_left=-266
+	right_toggle.offset_right=-128
+	right_toggle.offset_top=12
+	right_toggle.offset_bottom=49
 	bottom_toggle=fold_button(root,"AKSI ▾",Vector2(20,575),2)
+	bottom_toggle.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	bottom_toggle.offset_left=20
+	bottom_toggle.offset_right=158
+	bottom_toggle.offset_top=-145
+	bottom_toggle.offset_bottom=-108
 	compact_hp=ProgressBar.new()
 	compact_hp.position=Vector2(176,16)
 	compact_hp.custom_minimum_size=Vector2(224,28)
@@ -1016,7 +1026,8 @@ func apply_hud_folds():
 	header_toggle.text="STATUS ▾" if hud_fold[0] else "STATUS ▴"
 	right_toggle.text="MENU ◀" if hud_fold[1] else "MENU ▶"
 	bottom_toggle.text="AKSI ▴" if hud_fold[2] else "AKSI ▾"
-	bottom_toggle.position.y=667 if hud_fold[2] else 575
+	bottom_toggle.offset_top=-53 if hud_fold[2] else -145
+	bottom_toggle.offset_bottom=bottom_toggle.offset_top+37
 	status.position.y=172
 	photo_button.position.y=208
 
@@ -1053,7 +1064,7 @@ func make_side_scroll(root:Control,content:VBoxContainer) -> ScrollContainer:
 	var sc:=new_ui_scroll()
 	root.add_child(sc)
 	sc.set_anchors_and_offsets_preset(Control.PRESET_RIGHT_WIDE)
-	sc.offset_left=-224
+	sc.offset_left=-272
 	sc.offset_right=-16
 	sc.offset_top=57
 	sc.offset_bottom=-105
@@ -1296,7 +1307,7 @@ func show_settings():
 	section_label("LAINNYA")
 	button(menu,"Menu Utama",func():close_menu();show_title())
 	button(menu,"Kredit & Lisensi",show_credits)
-	button(menu,"Versi 1.9.5",tap_version)
+	button(menu,"Versi 1.9.6",tap_version)
 	if unlocked:
 		button(menu,"AI Autopilot: "+("ON" if ai else "OFF"),func(): ai=not ai; show_settings())
 		button(menu,"Strategi AI: "+["Seimbang","Profit","Panen","Guardian","Progress","Peternak","Sosial","Explorer","Ultimate"][ai_mode],func(): ai_mode=(ai_mode+1)%9; show_settings())
@@ -1371,6 +1382,12 @@ func show_title():
 	ramp.colors=PackedColorArray([Color(1,1,1,0),Color(1,1,1,.9),Color(1,1,1,.9),Color(1,1,1,0)])
 	fx.color_ramp=ramp
 	title_layer.add_child(fx)
+	var title_view=title_layer
+	fx.position=title_view.size*.5
+	fx.emission_rect_extents=title_view.size*.5
+	title_view.resized.connect(func():
+		fx.position=title_view.size*.5
+		fx.emission_rect_extents=title_view.size*.5)
 	if is_instance_valid(portrait) and portrait.texture:
 		var pr=TextureRect.new()
 		pr.texture=portrait.texture
@@ -1381,6 +1398,9 @@ func show_title():
 		pr.position=Vector2(820,170)
 		pr.mouse_filter=Control.MOUSE_FILTER_IGNORE
 		title_layer.add_child(pr)
+		pr.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+		pr.offset_left=-460
+		pr.offset_right=-120
 		var bob=pr.create_tween().set_loops()
 		bob.tween_property(pr,"position:y",156.0,2.2).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 		bob.tween_property(pr,"position:y",170.0,2.2).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
@@ -1417,10 +1437,15 @@ func show_title():
 		b.add_theme_font_size_override("font_size",24)
 		items.append(b)
 	var ver=Label.new()
-	ver.text="v1.9.5"
+	ver.text="v1.9.6"
 	ver.position=Vector2(26,680)
 	ver.modulate=Color(1,1,1,.55)
 	title_layer.add_child(ver)
+	ver.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	ver.offset_left=26
+	ver.offset_top=-40
+	ver.offset_right=126
+	ver.offset_bottom=-12
 	var idx=0
 	for it in items:
 		it.modulate.a=0.0
