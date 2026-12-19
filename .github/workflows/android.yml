@@ -1,8 +1,14 @@
-name: Android APK
+name: Glowstead Android Auto Release
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: ['release/**']
+  
+permissions:
+  contents: read
+concurrency:
+  group: glowstead-android-release
+  cancel-in-progress: true
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -46,26 +52,76 @@ jobs:
           printf '[gd_resource type="EditorSettings" format=3]\n\n[resource]\nexport/android/android_sdk_path = "%s"\nexport/android/java_sdk_path = "%s"\nexport/android/debug_keystore = "%s/.android/debug.keystore"\nexport/android/debug_keystore_user = "androiddebugkey"\nexport/android/debug_keystore_pass = "android"\n' "$ANDROID_HOME" "$JAVA_HOME" "$HOME" > ~/.config/godot/editor_settings-4.8.tres
       - name: Prepare assets and build
         run: |
-          python3 get_assets.py
+          test -f assets/bestiary/spider-cc0.glb
+          test -f assets/riverguard/CREDITS.txt
           godot --headless --editor --import --path .
-          godot --headless --path . --script tests/smoke.gd
-          godot --headless --path . --script tests/village.gd
-          godot --headless --path . --script tests/adventure.gd
-          godot --headless --path . --script tests/fairytale.gd
-          godot --headless --path . --script tests/wildfire.gd
-          godot --headless --path . --script tests/dungeon.gd
-          XDG_DATA_HOME="$(mktemp -d)" godot --headless --path . --script tests/weapon_swap.gd
-          XDG_DATA_HOME="$(mktemp -d)" godot --headless --path . --script tests/menu.gd
-          XDG_DATA_HOME="$(mktemp -d)" godot --headless --path . --script tests/crossover.gd
-          XDG_DATA_HOME="$(mktemp -d)" godot --headless --path . --script tests/glass_ui.gd
-          godot --headless --path . --export-debug Android "$RUNNER_TEMP/Glowstead-Ember-Gate-CI.apk"
-          test -s "$RUNNER_TEMP/Glowstead-Ember-Gate-CI.apk"
+          for script in smoke village adventure fairytale wildfire dungeon weapon_swap menu crossover glass_ui bestiary river_companion riverguard; do
+            XDG_DATA_HOME="$(mktemp -d)" timeout 120s godot --headless --path . --script "tests/$script.gd"
+          done
+          godot --headless --path . --export-debug Android "$RUNNER_TEMP/Glowstead-unsigned-input.apk"
+          test -s "$RUNNER_TEMP/Glowstead-unsigned-input.apk"
+          "$ANDROID_HOME/build-tools/36.1.0/aapt2" dump badging "$RUNNER_TEMP/Glowstead-unsigned-input.apk" | grep -F "package: name='id.hedi.glowstead.zoom'"
       - uses: actions/upload-artifact@v4
         with:
-          name: Glowstead-Ember-Gate-CI
-          path: ${{ runner.temp }}/Glowstead-Ember-Gate-CI.apk
-      - name: Upload public Android signing utility (no keys)
+          name: glowstead-build-input
+          path: ${{ runner.temp }}/Glowstead-unsigned-input.apk
+          retention-days: 3
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/heads/release/') || github.event_name == 'workflow_dispatch' && startsWith(github.ref, 'refs/heads/release/')
+    permissions:
+      contents: write
+    environment: glowstead-release
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: glowstead-build-input
+          path: ${{ runner.temp }}/glowstead-input
+      - name: Install signing tools
+        run: |
+          mkdir -p "$RUNNER_TEMP/sign-tools"
+          curl -fL --retry 3 https://dl.google.com/android/repository/build-tools_r36.1_linux.zip -o "$RUNNER_TEMP/sign-tools.zip"
+          unzip -q "$RUNNER_TEMP/sign-tools.zip" -d "$RUNNER_TEMP/sign-tools"
+      - name: Sign with permanent Glowstead certificate
+        env:
+          KEYSTORE_BASE64: ${{ secrets.GLOWSTEAD_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.GLOWSTEAD_KEYSTORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          umask 077
+          if [[ -z "$KEYSTORE_BASE64" || -z "$KEYSTORE_PASSWORD" ]]; then
+            echo "::error::Set Glowstead signing secrets in the glowstead-release environment. No differently signed APK will be published."
+            exit 1
+          fi
+          KEY="$RUNNER_TEMP/glowstead-release.p12"
+          trap 'rm -f "$KEY"' EXIT
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$KEY"
+          TOOL="$(find "$RUNNER_TEMP/sign-tools" -name apksigner -type f -print -quit)"
+          chmod +x "$TOOL"
+          INPUT="$RUNNER_TEMP/glowstead-input/Glowstead-unsigned-input.apk"
+          "$TOOL" sign --ks "$KEY" --ks-type PKCS12 --ks-key-alias glowstead-release --ks-pass env:KEYSTORE_PASSWORD --out "$RUNNER_TEMP/Glowstead.apk" "$INPUT"
+          "$TOOL" verify --verbose --print-certs "$RUNNER_TEMP/Glowstead.apk" | tee "$RUNNER_TEMP/verification.txt"
+          grep -Fx 'Signer #1 certificate SHA-256 digest: 08d1fc1b5bec8933a110af24bb10d008b0198bc0921f941423c4b463686f3b62' "$RUNNER_TEMP/verification.txt"
+          AAPT="$(find "$RUNNER_TEMP/sign-tools" -name aapt2 -type f -print -quit)"
+          chmod +x "$AAPT"
+          "$AAPT" dump badging "$RUNNER_TEMP/Glowstead.apk" | grep -F "package: name='id.hedi.glowstead.zoom'" > "$RUNNER_TEMP/package-info.txt"
+          sha256sum "$RUNNER_TEMP/Glowstead.apk" | awk '{print $1 "  Glowstead.apk"}' > "$RUNNER_TEMP/SHA256SUMS.txt"
+      - name: Upload signed APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Android-signing-utility
-          path: ${{ env.ANDROID_HOME }}/build-tools/36.1.0/lib/apksigner.jar
+          name: Glowstead-signed
+          path: |
+            ${{ runner.temp }}/Glowstead.apk
+            ${{ runner.temp }}/SHA256SUMS.txt
+            ${{ runner.temp }}/verification.txt
+      - name: Publish latest APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          INFO="$(cat "$RUNNER_TEMP/package-info.txt")"
+          VERSION="$(printf '%s' "$INFO" | sed -n "s/.*versionName='\([^']*\)'.*/\1/p")"
+          test -n "$VERSION"
+          TAG="build-${GITHUB_RUN_NUMBER}-${GITHUB_RUN_ATTEMPT}"
+          gh release create "$TAG" "$RUNNER_TEMP/Glowstead.apk" "$RUNNER_TEMP/SHA256SUMS.txt" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Glowstead $VERSION · Build $GITHUB_RUN_NUMBER" --notes "Automatically built, tested, and signed. Commit: $GITHUB_SHA" --latest
