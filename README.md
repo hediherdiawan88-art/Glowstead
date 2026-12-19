@@ -1,6 +1,6 @@
 # Glowstead: Penjaga Arus Bulan
 
-**Versi 1.9.7 · Godot 4.8 · Android (ARM64) dan desktop**
+**Versi 1.9.8 · Godot 4.8 · Android (ARM64) dan desktop**
 
 Berkebun, memancing, dan beristirahat di tepi sungai. Saat ingin tantangan, bawa sahabat menjelajah atau lindungi kebun dari penyusup.
 
@@ -11,6 +11,11 @@ Berkebun, memancing, dan beristirahat di tepi sungai. Saat ingin tantangan, bawa
 ![Gelombang pertama Mode Bencana dengan pilar penjaga dan penyusup AI](docs/images/glowstead-riverguard.jpg)
 
 *Diambil langsung dari Glowstead 1.9.5 di Godot desktop.*
+
+## Perbaikan 1.9.8 — Weapon Polish
+
+- Sembunyikan surface pedang bawaan Hunter (Blade steel, Brass, Grip leather) serta perlengkapan bawaan Hunter/Bramble sebelum senjata aktif dipasang. Mesh kosong ditangani dengan aman.
+- Tes 144 pergantian senjata mencakup material bawaan, selain node senjata lama yang harus dilepas.
 
 ## Perbaikan 1.9.7 — Weapon Fix
 
@@ -48,7 +53,7 @@ godot --headless --path . --script res://tests/crossover.gd
 
 ## Pembaruan Android
 
-ID aplikasi `id.hedi.glowstead.zoom`, versionCode `17`. APK pembaruan harus ditandatangani dengan **keystore rilis yang sama seperti 1.9.4 Riverbound Companions**. APK unsigned dan build CI dengan kunci debug berbeda tidak bisa menimpa instalasi rilis. Jangan uninstall versi lama untuk mencoba pembaruan. Kunci privat dan sandi tidak termasuk dalam repo.
+ID aplikasi `id.hedi.glowstead.zoom`, versionCode `18`. APK pembaruan harus ditandatangani dengan **keystore rilis yang sama seperti 1.9.4 Riverbound Companions**. APK unsigned dan build CI dengan kunci debug berbeda tidak bisa menimpa instalasi rilis. Jangan uninstall versi lama untuk mencoba pembaruan. Kunci privat dan sandi tidak termasuk dalam repo.
 
 ## Kredit aset
 

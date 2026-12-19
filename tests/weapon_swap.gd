@@ -26,10 +26,15 @@ func run():
 				while st.size()>0:
 					var n=st.pop_back()
 					for c in n.get_children():st.append(c)
-					if n is MeshInstance3D and n.is_visible_in_tree():
+					if n is MeshInstance3D and n.mesh != null and n.is_visible_in_tree():
 						var low=str(n.name).to_lower()
 						for k in ["wand","staff","spellbook","sword","shield","axe","knife","mug","throwable","crossbow"]:
 							if k in low:vis_builtin+=1
+						for surface in range(n.mesh.get_surface_count()):
+							var material=n.mesh.surface_get_material(surface)
+							var material_name=material.resource_name.to_lower() if material else ""
+							if material_name in ["blade steel","brass","grip leather"] and n.get_surface_override_material(surface)==null:
+								vis_builtin+=1
 				if custom!=1 or vis_builtin!=0:
 					ok=false;print("FAIL hero",h," weapon",w," custom=",custom," builtin_visible=",vis_builtin)
 	assert(ok,"Weapon swap regression")

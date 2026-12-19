@@ -581,6 +581,7 @@ func create_chibi():
 	face_mouth=null
 	if hero_index==7 and ResourceLoader.exists(CROSSOVER.HUNTER):
 		hero_model=CROSSOVER.fit(body,CROSSOVER.HUNTER,2.55,1.85)
+		hide_equipment(hero_model)
 		animator=CROSSOVER.player(hero_model)
 		var hunter_rig:=find_skeleton(hero_model) if is_instance_valid(hero_model) else null
 		if hunter_rig and hunter_rig.find_bone("RightHand")>=0:
@@ -592,6 +593,7 @@ func create_chibi():
 	elif hero_index==6 and ResourceLoader.exists("res://assets/quaternius/Character.gltf"):
 		hero_model=load("res://assets/quaternius/Character.gltf").instantiate()
 		body.add_child(hero_model)
+		hide_equipment(hero_model)
 		hero_model.scale=Vector3.ONE*.66
 		animator=hero_model.find_child("AnimationPlayer",true,false) as AnimationPlayer
 		if animator:
@@ -662,8 +664,9 @@ func find_skeleton(n: Node) -> Skeleton3D:
 	return null
 
 func hide_equipment(n: Node):
+	if not is_instance_valid(n):return
 	# Sembunyikan semua senjata/perisai/properti bawaan model (KayKit) supaya tidak menumpuk dengan senjata game.
-	if n is MeshInstance3D:
+	if n is MeshInstance3D and n.mesh != null:
 		var low=str(n.name).to_lower()
 		for word in ["wand","staff","spellbook","sword","shield","axe","dagger","crossbow","hammer","knife","mug","throwable","bow","spear","mace"]:
 			if word in low:n.visible=false;break
@@ -672,6 +675,16 @@ func hide_equipment(n: Node):
 			if p is BoneAttachment3D and ("hand" in String(p.bone_name).to_lower() or "slot" in String(p.bone_name).to_lower()):
 				n.visible=false;break
 			p=p.get_parent()
+		# Hunter menyimpan pedang di surface mesh tubuh, bukan sebagai node terpisah.
+		for surface in range(n.mesh.get_surface_count()):
+			var material=n.mesh.surface_get_material(surface)
+			var material_name=material.resource_name.to_lower() if material else ""
+			if material_name in ["blade steel","brass","grip leather"]:
+				var hidden=ShaderMaterial.new()
+				var shader=Shader.new()
+				shader.code="shader_type spatial; render_mode shadows_disabled; void fragment(){discard;}"
+				hidden.shader=shader
+				n.set_surface_override_material(surface,hidden)
 	for c in n.get_children():hide_equipment(c)
 
 func choose_hero(i: int):
@@ -1307,7 +1320,7 @@ func show_settings():
 	section_label("LAINNYA")
 	button(menu,"Menu Utama",func():close_menu();show_title())
 	button(menu,"Kredit & Lisensi",show_credits)
-	button(menu,"Versi 1.9.7",tap_version)
+	button(menu,"Versi 1.9.8",tap_version)
 	if unlocked:
 		button(menu,"AI Autopilot: "+("ON" if ai else "OFF"),func(): ai=not ai; show_settings())
 		button(menu,"Strategi AI: "+["Seimbang","Profit","Panen","Guardian","Progress","Peternak","Sosial","Explorer","Ultimate"][ai_mode],func(): ai_mode=(ai_mode+1)%9; show_settings())
@@ -1437,7 +1450,7 @@ func show_title():
 		b.add_theme_font_size_override("font_size",24)
 		items.append(b)
 	var ver=Label.new()
-	ver.text="v1.9.7"
+	ver.text="v1.9.8"
 	ver.position=Vector2(26,680)
 	ver.modulate=Color(1,1,1,.55)
 	title_layer.add_child(ver)
