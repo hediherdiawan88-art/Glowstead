@@ -571,11 +571,11 @@ func house(pos: Vector3,is_barn: bool):
 	n.add_child(label)
 
 func create_chibi():
+	detach_weapon_model()
 	for child in body.get_children():
 		body.remove_child(child)
 		child.queue_free()
 	animator=null
-	weapon_node=null
 	weapon_mount=null
 	face_eyes.clear()
 	face_mouth=null
@@ -1307,7 +1307,7 @@ func show_settings():
 	section_label("LAINNYA")
 	button(menu,"Menu Utama",func():close_menu();show_title())
 	button(menu,"Kredit & Lisensi",show_credits)
-	button(menu,"Versi 1.9.6",tap_version)
+	button(menu,"Versi 1.9.7",tap_version)
 	if unlocked:
 		button(menu,"AI Autopilot: "+("ON" if ai else "OFF"),func(): ai=not ai; show_settings())
 		button(menu,"Strategi AI: "+["Seimbang","Profit","Panen","Guardian","Progress","Peternak","Sosial","Explorer","Ultimate"][ai_mode],func(): ai_mode=(ai_mode+1)%9; show_settings())
@@ -1437,7 +1437,7 @@ func show_title():
 		b.add_theme_font_size_override("font_size",24)
 		items.append(b)
 	var ver=Label.new()
-	ver.text="v1.9.6"
+	ver.text="v1.9.7"
 	ver.position=Vector2(26,680)
 	ver.modulate=Color(1,1,1,.55)
 	title_layer.add_child(ver)
@@ -2566,6 +2566,13 @@ func show_weapons():
 func weapon_color()->Color:
 	return [Color("#c3edff"),Color("#ff9b56"),Color("#74eaff"),Color("#cc9aff"),Color("#a6ef78")][weapon_element]
 
+func detach_weapon_model():
+	if not is_instance_valid(weapon_node):return
+	var parent:=weapon_node.get_parent()
+	if is_instance_valid(parent):parent.remove_child(weapon_node)
+	weapon_node.queue_free()
+	weapon_node=null
+
 var weapon_basis_main=Basis.IDENTITY
 var weapon_basis_bow=Basis.IDENTITY
 
@@ -2607,9 +2614,7 @@ func compute_weapon_basis(want: Vector3)->Basis:
 
 func make_weapon():
 	if not is_instance_valid(weapon_mount):return
-	if is_instance_valid(weapon_node):
-		if weapon_node.get_parent():weapon_node.get_parent().remove_child(weapon_node)
-		weapon_node.queue_free()
+	detach_weapon_model()
 	weapon_node=Node3D.new()
 	weapon_mount.add_child(weapon_node)
 	weapon_node.basis=weapon_orientation()

@@ -8,9 +8,14 @@ func run():
 	var ok=true
 	for rep in range(3):
 		for h in [0,3,6,2,5,1,4,7]:
+			var previous_weapon=scene.weapon_node
 			scene.choose_hero(h)
+			assert(not is_instance_valid(previous_weapon) or previous_weapon.get_parent()==null)
 			for w in range(6):
+				previous_weapon=scene.weapon_node
 				scene.equip_weapon(w)
+				assert(previous_weapon.get_parent()==null)
+				assert(scene.weapon_mount.get_child_count()==1)
 				await process_frame
 				var m=scene.weapon_mount
 				var custom=0
